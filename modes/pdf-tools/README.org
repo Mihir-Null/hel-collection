@@ -1,0 +1,25 @@
+** Hel keys for PDF Tools
+
+~pdf-view-mode~ stays in Emacs state, as ~image-mode~ does in Hel: there is
+no text cursor in a rendered page. Hel-style motions are added on top of the
+native keys, which all keep working.
+
+| =j= / =k=           | line down / up, continuing to the next page |
+| =h= / =l=           | scroll left / right                         |
+| =C-j= / =C-k=       | next / previous page (native =n= / =p=)        |
+| =g g= / =G=         | first / last page                           |
+| =g p= / =g l=       | go to page / page label                     |
+| =g t=             | outline                                     |
+| =C-d= =C-u= =C-f= =C-b= =C-e= =C-y= | Hel scrolling, page-aware          |
+| =C-o= / =C-<i>=     | jump history back / forward                 |
+| =/= / =?=           | search forward / backward                   |
+| =y=               | copy selection                              |
+| =<escape>=        | deselect                                    |
+| =z w= =z h= =z p=     | fit width / height / page                   |
+| =,=               | local leader: annotations (=a= list, =h= highlight, =u= underline, =s= strike out, =n= note), =o= occur, =t= outline, =m= midnight, =T= themed |
+
+Outline buffer (normal state): =RET= follow, =M-RET= follow and quit, =o= show,
+=.= current page, =z u= up heading, =q= quit.
+
+Occur results and annotation list: =j= / =k=, =g g= / =G=; =o= shows an
+occurrence.
