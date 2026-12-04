@@ -2,13 +2,16 @@
 ;;; Commentary:
 ;;
 ;; `org-transclusion-map' is a text-property keymap active only on
-;; transcluded (read-only) text, where it takes precedence over Hel state
-;; keymaps. Upstream puts single-letter commands there ("g", "d", "o",
-;; "e", ...), which shadow Hel keys, the whole "g" prefix included.
+;; transcluded (read-only) text. Upstream puts single-letter commands
+;; there ("g", "d", "o", "e", ...).  Hel state keymaps outrank a
+;; text-property keymap, but Hel also collects the state maps nested in
+;; every active keymap, the text-property one included.  So the keys
+;; below are bound both plainly (Emacs state) and for Hel normal state.
 ;;
-;; Remap it to Hel conventions instead:
+;; Remap it to Hel conventions:
 ;;
 ;;   RET  open source in another window      (upstream "o")
+;;        (also <return>: in a GUI Org binds <return> to `org-return')
 ;;   g d  go to source, like go-to-definition (upstream "O")
 ;;   g r  refresh                             (upstream "g")
 ;;   i    edit source in place (live-sync)    (upstream "e")
@@ -32,12 +35,21 @@
       (:unbind
         "e" "g" "d" "C-d" "P" "D" "o" "O")
       (:bind
-        "RET"  'org-transclusion-open-source
-        "g d"  'org-transclusion-move-to-source
-        "g r"  'org-transclusion-refresh
-        "i"    'org-transclusion-live-sync-start
-        "<"    'org-transclusion-promote-subtree
-        ">"    'org-transclusion-demote-subtree))
+        "RET"       'org-transclusion-open-source
+        "<return>"  'org-transclusion-open-source
+        "g d"       'org-transclusion-move-to-source
+        "g r"       'org-transclusion-refresh
+        "i"         'org-transclusion-live-sync-start
+        "<"         'org-transclusion-promote-subtree
+        ">"         'org-transclusion-demote-subtree)
+      (:bind :state normal
+        "RET"       'org-transclusion-open-source
+        "<return>"  'org-transclusion-open-source
+        "g d"       'org-transclusion-move-to-source
+        "g r"       'org-transclusion-refresh
+        "i"         'org-transclusion-live-sync-start
+        "<"         'org-transclusion-promote-subtree
+        ">"         'org-transclusion-demote-subtree))
     (:keymap org-transclusion-live-sync-map
       (:bind :state normal
         "Z Z"  'org-transclusion-live-sync-exit))))
