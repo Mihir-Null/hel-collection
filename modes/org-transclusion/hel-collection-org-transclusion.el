@@ -11,7 +11,7 @@
 ;; Remap it to Hel conventions:
 ;;
 ;;   RET  open source in another window      (upstream "o")
-;;        (also <return>: in a GUI Org binds <return> to `org-return')
+;;        (also <return>, in case another active map binds it)
 ;;   g d  go to source, like go-to-definition (upstream "O")
 ;;   g r  refresh                             (upstream "g")
 ;;   i    edit source in place (live-sync)    (upstream "e");
@@ -39,6 +39,7 @@
     (:keymap org-transclusion-map
       (:unbind
         "e" "g" "d" "C-d" "P" "D" "o" "O")
+      ;; Keep these two lists in sync (only "i" differs).
       (:bind
         "RET"       'org-transclusion-open-source
         "<return>"  'org-transclusion-open-source
