@@ -9,6 +9,8 @@
 
 (require 'hel-collection)
 
+(declare-function jupyter-repl-restart-kernel "jupyter-repl")
+
 (hel-collection-setup jupyter-repl
   (:after-load
     (:keymap jupyter-repl-mode-map
@@ -18,7 +20,7 @@
         "C-k"  'jupyter-repl-backward-cell
         "] c"  'jupyter-repl-forward-cell
         "[ c"  'jupyter-repl-backward-cell
-        "g r"  'jupyter-repl-restart-kernel
+        "g r"  'hel-collection-jupyter-repl-restart-kernel
         "Z Q"  'jupyter-repl-shutdown-kernel))))
 
 (hel-collection-setup jupyter-server
@@ -33,5 +35,17 @@
         "C-j"  'next-line
         "C-k"  'previous-line))))
 
+;;; Commands
+
+;; g r
+(defun hel-collection-jupyter-repl-restart-kernel ()
+  "Restart the REPL's kernel after confirmation.
+Restarting loses every variable and import of the session, and \"g r\"
+is easy to press out of habit: it refreshes or finds references elsewhere."
+  (interactive)
+  (when (y-or-n-p "Restart the kernel, losing its state? ")
+    (call-interactively #'jupyter-repl-restart-kernel)))
+
+;;; .
 (provide 'hel-collection-jupyter)
 ;;; hel-collection-jupyter.el ends here
