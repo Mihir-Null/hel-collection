@@ -14,7 +14,8 @@
 ;;        (also <return>: in a GUI Org binds <return> to `org-return')
 ;;   g d  go to source, like go-to-definition (upstream "O")
 ;;   g r  refresh                             (upstream "g")
-;;   i    edit source in place (live-sync)    (upstream "e")
+;;   i    edit source in place (live-sync)    (upstream "e");
+;;        in normal state it also enters insert state
 ;;   <    promote transcluded subtree         (upstream "P")
 ;;   >    demote transcluded subtree          (upstream "D")
 ;;
@@ -47,12 +48,24 @@
         "<return>"  'org-transclusion-open-source
         "g d"       'org-transclusion-move-to-source
         "g r"       'org-transclusion-refresh
-        "i"         'org-transclusion-live-sync-start
+        "i"         'hel-collection-org-transclusion-live-sync-insert
         "<"         'org-transclusion-promote-subtree
         ">"         'org-transclusion-demote-subtree))
     (:keymap org-transclusion-live-sync-map
       (:bind :state normal
         "Z Z"  'org-transclusion-live-sync-exit))))
 
+;;; Commands
+
+(declare-function org-transclusion-live-sync-start "org-transclusion")
+
+;; i
+(defun hel-collection-org-transclusion-live-sync-insert ()
+  "Start live-sync on the transclusion at point and enter insert state."
+  (interactive)
+  (when (org-transclusion-live-sync-start)
+    (hel-insert-state 1)))
+
+;;; .
 (provide 'hel-collection-org-transclusion)
 ;;; hel-collection-org-transclusion.el ends here
