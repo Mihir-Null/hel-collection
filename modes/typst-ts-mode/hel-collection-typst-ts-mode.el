@@ -2,8 +2,10 @@
 ;;; Commentary:
 ;;
 ;; Heading navigation follows `markdown-ts-mode' in Helheim: C-j / C-k
-;; between headings, z-prefixed keys for the outline. Compile, watch and
-;; preview commands live under the `,' local leader.
+;; between headings. The z-prefixed outline keys (z u, z C-j, z C-k, ...)
+;; come from the `outline' mode file, since typst-ts-mode turns on
+;; `outline-minor-mode'. Compile, watch and preview commands live under
+;; the `,' local leader.
 ;;
 ;; The compile and watch output buffers use `typst-ts-compilation-mode',
 ;; which inherits `compilation-mode-map', so the `compile' mode file
@@ -19,9 +21,6 @@
       (:bind :state normal
         "C-j"   'outline-next-heading
         "C-k"   'outline-previous-heading
-        "z u"   'outline-up-heading
-        "z C-j" 'outline-forward-same-level
-        "z C-k" 'outline-backward-same-level
         "z '"   'typst-ts-edit-indirect
         ;; Local leader
         ", c"   '("compile" . typst-ts-compile)
