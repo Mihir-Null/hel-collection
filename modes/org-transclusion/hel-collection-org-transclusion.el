@@ -24,7 +24,11 @@
 ;; accident.
 ;;
 ;; In the live-sync overlay, "Z Z" (normal state) finishes editing, like
-;; upstream "C-c C-c".
+;; upstream "C-c C-c".  Pasted text must take the transclusion's text
+;; properties, as upstream "C-y" (`org-transclusion-live-sync-paste')
+;; does; otherwise exiting live-sync leaves it behind as a stray copy.
+;; So "p" / "P" (normal state) are wrapped, and "C-y" is bound for
+;; Emacs state, where Hel's global map shadows it.
 ;;
 ;;; Code:
 
@@ -53,7 +57,11 @@
         ">"         'org-transclusion-demote-subtree))
     (:keymap org-transclusion-live-sync-map
       (:bind :state normal
-        "Z Z"  'org-transclusion-live-sync-exit))))
+        "Z Z"  'org-transclusion-live-sync-exit
+        "p"    'hel-collection-org-transclusion-paste-after
+        "P"    'hel-collection-org-transclusion-paste-before)
+      (:bind :state emacs
+        "C-y"  'org-transclusion-live-sync-paste))))
 
 ;;; Commands
 
@@ -65,6 +73,45 @@
   (interactive)
   (when (org-transclusion-live-sync-start)
     (hel-insert-state 1)))
+
+(defun hel-collection-org-transclusion--paste-and-inherit (paste-fn &rest args)
+  "Call PASTE-FN with ARGS, then let the pasted text inherit properties.
+Each inserted stretch gets the text properties of the transcluded
+character before it (or after it, at the start of the transclusion),
+like `insert-and-inherit' in `org-transclusion-live-sync-paste'."
+  (let* ((ranges nil)
+         (track (lambda (beg end _len)
+                  (when (< beg end)
+                    (push (cons (copy-marker beg) (copy-marker end))
+                          ranges)))))
+    (add-hook 'after-change-functions track nil t)
+    (unwind-protect
+        (apply paste-fn args)
+      (remove-hook 'after-change-functions track t))
+    (with-silent-modifications
+      (pcase-dolist (`(,beg . ,end) ranges)
+        (when-let* ((from (cond ((and (> beg (point-min))
+                                      (get-text-property (1- beg) 'org-transclusion-type))
+                                 (1- beg))
+                                ((get-text-property end 'org-transclusion-type)
+                                 end))))
+          (add-text-properties beg end (text-properties-at from)))
+        (set-marker beg nil)
+        (set-marker end nil)))))
+
+;; p
+(hel-define-command hel-collection-org-transclusion-paste-after (arg)
+  "Like `hel-paste-after', but the text joins the live-sync transclusion."
+  :multiple-cursors t
+  (interactive "*P")
+  (hel-collection-org-transclusion--paste-and-inherit #'hel-paste-after arg))
+
+;; P
+(hel-define-command hel-collection-org-transclusion-paste-before ()
+  "Like `hel-paste-before', but the text joins the live-sync transclusion."
+  :multiple-cursors t
+  (interactive "*")
+  (hel-collection-org-transclusion--paste-and-inherit #'hel-paste-before))
 
 ;;; .
 (provide 'hel-collection-org-transclusion)
