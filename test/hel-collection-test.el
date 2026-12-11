@@ -393,5 +393,27 @@ SHOW is the value of `git-rebase-show-instructions'."
         (should (commandp (keymap-lookup map "C-d"))))
       (should (equal seen '((ediff (ediff-mode-map))))))))
 
+(ert-deftest hel-collection-test-diff-mode-read-only-keys ()
+  "In a read-only diff buffer the Normal state editing keys drive the diff."
+  (skip-unless (boundp 'diff-mode-read-only-map))
+  (with-temp-buffer
+    (insert "--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n")
+    (diff-mode)
+    (hel-local-mode 1)
+    (should (eq hel-state 'normal))
+    (read-only-mode 1)
+    (hel-update-active-keymaps)
+    (should (eq 'diff-hunk-kill (key-binding "d")))
+    (should (eq 'diff-file-kill (key-binding "D")))
+    (should (eq 'diff-undo (key-binding "u")))
+    (should (eq 'diff-kill-ring-save (key-binding "y")))
+    (should (eq 'diff-revert-and-kill-hunk (key-binding ",d")))
+    (should (eq 'diff-goto-source (key-binding "go")))
+    ;; Writable: the keys are Hel's again.
+    (read-only-mode -1)
+    (hel-update-active-keymaps)
+    (should-not (eq 'diff-hunk-kill (key-binding "d")))
+    (should (eq 'diff-hunk-kill (key-binding ",d")))))
+
 (provide 'hel-collection-test)
 ;;; hel-collection-test.el ends here
