@@ -11,6 +11,19 @@
 
 ;;; Document
 
+(defvar-keymap hel-collection-pdf-view-local-leader-map
+  :doc "Local leader keymap for PDF buffers, bound to \",\".
+Add your own keys to it with `keymap-set'."
+  "a" 'pdf-annot-list-annotations
+  "h" 'pdf-annot-add-highlight-markup-annotation
+  "u" 'pdf-annot-add-underline-markup-annotation
+  "s" 'pdf-annot-add-strikeout-markup-annotation
+  "n" 'pdf-annot-add-text-annotation
+  "o" 'pdf-occur
+  "t" 'pdf-outline
+  "m" 'pdf-view-midnight-minor-mode
+  "T" 'pdf-view-themed-minor-mode)
+
 (hel-collection-setup pdf-view
   (:after-load
     (:initial-state pdf-view-mode emacs)
@@ -50,16 +63,7 @@
         "z h" 'pdf-view-fit-height-to-window  ; also "H"
         "z p" 'pdf-view-fit-page-to-window    ; also "P"
         ;; <local-leader>
-        "," (define-keymap
-              "a" 'pdf-annot-list-annotations
-              "h" 'pdf-annot-add-highlight-markup-annotation
-              "u" 'pdf-annot-add-underline-markup-annotation
-              "s" 'pdf-annot-add-strikeout-markup-annotation
-              "n" 'pdf-annot-add-text-annotation
-              "o" 'pdf-occur
-              "t" 'pdf-outline
-              "m" 'pdf-view-midnight-minor-mode
-              "T" 'pdf-view-themed-minor-mode)))))
+        "," hel-collection-pdf-view-local-leader-map))))
 
 ;;; Outline (table of contents)
 

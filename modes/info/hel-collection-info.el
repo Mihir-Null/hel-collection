@@ -4,6 +4,17 @@
 
 (require 'hel-collection)
 
+(defvar-keymap hel-collection-info-local-leader-map
+  :doc "Local leader keymap for Info buffers, bound to \",\".
+Add your own keys to it with `keymap-set'."
+  "t" 'Info-toc
+  "i" 'Info-index
+  "I" 'Info-virtual-index
+  "m" 'Info-menu
+  "h" 'Info-history
+  "u" 'Info-history-back
+  "U" 'Info-history-forward)
+
 (hel-collection-setup info
   (:after-load
     (:initial-state Info-mode normal)
@@ -35,14 +46,7 @@
         ;;
         "M-h"   'Info-help
         ;; <local-leader>
-        "," (define-keymap
-              "t" 'Info-toc
-              "i" 'Info-index
-              "I" 'Info-virtual-index
-              "m" 'Info-menu
-              "h" 'Info-history
-              "u" 'Info-history-back
-              "U" 'Info-history-forward)
+        "," hel-collection-info-local-leader-map
         "<escape>" 'undefined))))
 
 (hel-advice-add 'Info-next-reference :before 'hel-deactivate-mark-a)

@@ -504,6 +504,16 @@ It shows a line of text, a button and an editable field."
   (run-hooks 'post-command-hook)
   (hel-update-active-keymaps))
 
+;;; Local leader maps
+
+(ert-deftest hel-collection-test-named-leader-maps ()
+  "The Info local leader is a named keymap users can extend."
+  (require 'info)
+  (should (keymapp hel-collection-info-local-leader-map))
+  (should (eq hel-collection-info-local-leader-map
+              (keymap-lookup (hel-get-nested-hel-keymap Info-mode-map 'normal)
+                             ","))))
+
 (ert-deftest hel-collection-test-vui ()
   "vui buffers start in Emacs state and their widget keys work with Hel."
   (skip-unless (require 'vui nil t))

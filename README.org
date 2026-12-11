@@ -131,6 +131,11 @@ runs once per Ediff session, with ~(ediff-mode-map)~ as the keymaps.
 | ~hel-collection-vui-field-state~ | vui   | Hel state inside the editable fields of vui buffers          |
 | ~hel-collection-git-rebase-help~ | magit | The key help shown in Git rebase buffers (a variable)        |
 
+The local leader keymaps of Info and PDF buffers are named
+(~hel-collection-info-local-leader-map~,
+~hel-collection-pdf-view-local-leader-map~), so you can add keys to them
+with ~keymap-set~.
+
 hel-collection never overwrites a user option of a target package that
 you have set.
 
