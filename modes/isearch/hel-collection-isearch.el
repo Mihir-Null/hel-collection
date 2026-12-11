@@ -21,15 +21,18 @@
         "w"       ;; `isearch-forward-word'
         "_"       ;; `isearch-forward-symbol'
         "."       ;; `isearch-forward-symbol-at-point'
-        "M-."))   ;; `isearch-forward-thing-at-point'
+        "M-.")    ;; `isearch-forward-thing-at-point'
+      ;; Drop the whole ESC (Meta) submap of `search-map'.  As long as
+      ;; it exists — even empty, as `(27 keymap)' — hel-leader treats
+      ;; "m" and "g" after the search prefix as its Meta and Ctrl-Meta
+      ;; modifiers and the commands on those keys are out of reach.
+      ;;
+      ;; NOTE: This also removes the other Meta keys under "M-s", in
+      ;; stock Emacs that is "M-s M-w" (`eww-search-words').  To keep
+      ;; them add "ESC" to `hel-collection-key-denylist'.
+      (:unbind "ESC"))
     (:keymap help-map
-      (:unbind "C-s")) ;; `search-forward-help-for-help'
-    ;;
-    ;; After deleting "M-." from `search-map' there remain an empty keymap:
-    ;; `(27 keymap)' which blocks access to "g" and "m" keys from `hel-leader'.
-    ;; 27 is ASCII code for ESC. This is about how Emacs works: key sequences
-    ;; starts with ESC are accessible via Meta key.
-    (cl-callf2 assq-delete-all 27 search-map)))
+      (:unbind "C-s")))) ;; `search-forward-help-for-help'
 
 (hel-collection-setup embark
   (:after-load
