@@ -227,6 +227,25 @@ are the same as for `hel-keymap-set'.
                                    (-map #'car (-partition 2 keys))))
       (apply #'hel-keymap-set keymap (append kwargs keys)))))
 
+;;; Helpers for mode files
+
+(defun hel-collection--escape-filter (command)
+  "Return COMMAND unless `hel-normal-state-escape' has something to clear.
+That is an extending selection, an active region or search highlighting."
+  (unless (or (bound-and-true-p hel--extend-selection)
+              (region-active-p)
+              (bound-and-true-p hel-search--session))
+    command))
+
+(defun hel-collection-escape-or (command)
+  "Return a definition for the <escape> key that leaves a mode with COMMAND.
+For the editable sub-modes (wgrep, `occur-edit-mode', ...) whose
+convention is that Escape in Normal state leaves the mode.  While there
+is a selection or search highlighting to dismiss, the key keeps its
+usual meaning, `hel-normal-state-escape'; only a further Escape runs
+COMMAND.  \\[describe-key] and which-key show COMMAND itself."
+  `(menu-item "" ,command :filter hel-collection--escape-filter))
+
 ;;; Error isolation
 
 (defun hel-collection--current-mode ()

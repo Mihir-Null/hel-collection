@@ -415,5 +415,41 @@ SHOW is the value of `git-rebase-show-instructions'."
     (should-not (eq 'diff-hunk-kill (key-binding "d")))
     (should (eq 'diff-hunk-kill (key-binding ",d")))))
 
+(defvar occur-edit-mode-map)
+(defvar xref--xref-buffer-mode-map)
+
+(ert-deftest hel-collection-test-escape-or ()
+  "Escape leaves an edit mode only when there is nothing to dismiss."
+  (let ((map (define-keymap
+               "<escape>" (hel-collection-escape-or 'occur-cease-edit))))
+    (with-temp-buffer
+      (insert "text")
+      (should (eq 'occur-cease-edit (keymap-lookup map "<escape>")))
+      (let ((transient-mark-mode t))
+        (set-mark (point-min))
+        (should (region-active-p))
+        ;; Falls through to `hel-normal-state-escape'.
+        (should-not (keymap-lookup map "<escape>"))
+        (deactivate-mark)
+        (should (eq 'occur-cease-edit (keymap-lookup map "<escape>"))))))
+  ;; The same through the real key lookup, in an `occur-edit-mode' buffer.
+  (with-temp-buffer
+    (insert "text")
+    (occur-edit-mode)
+    (hel-local-mode 1)
+    (hel-normal-state)
+    (hel-update-active-keymaps)
+    (should (eq 'occur-cease-edit (key-binding (kbd "<escape>"))))
+    (let ((transient-mark-mode t))
+      (set-mark (point-min))
+      (should (eq 'hel-normal-state-escape (key-binding (kbd "<escape>"))))))
+  (should-not (keymap-lookup
+               (hel-get-nested-hel-keymap occur-edit-mode-map 'normal)
+               "Z Q"))
+  (should (eq 'xref-revert-buffer
+              (keymap-lookup xref--xref-buffer-mode-map "g r")))
+  (should (eq 'xref-goto-xref
+              (keymap-lookup xref--xref-buffer-mode-map "g o"))))
+
 (provide 'hel-collection-test)
 ;;; hel-collection-test.el ends here

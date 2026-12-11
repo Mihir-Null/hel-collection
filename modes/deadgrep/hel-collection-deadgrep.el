@@ -49,7 +49,7 @@
 
     (:keymap deadgrep-edit-mode-map
       (:bind :state normal
-        "<escape>" 'deadgrep-mode
+        "<escape>" (hel-collection-escape-or 'deadgrep-mode)
         "z x" 'deadgrep-mode
         "Z Z" 'deadgrep-mode
         "RET" 'deadgrep-visit-result-other-window

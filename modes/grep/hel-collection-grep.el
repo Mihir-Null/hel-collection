@@ -20,7 +20,7 @@
     (when (boundp 'grep-edit-mode-map) ; Emacs 31
       (:keymap grep-edit-mode-map
         (:bind :state normal
-          "<escape>" 'grep-edit-save-changes
+          "<escape>" (hel-collection-escape-or 'grep-edit-save-changes)
           "Z Z"      'grep-edit-save-changes)
         (:bind
           "<remap> <save-buffer>" 'grep-edit-save-changes)))))
@@ -29,7 +29,7 @@
   (:after-load
     (:keymap wgrep-mode-map
       (:bind :state normal
-        "<escape>" 'wgrep-exit
+        "<escape>" (hel-collection-escape-or 'wgrep-exit)
         "Z Z"      'wgrep-finish-edit
         "Z Q"      'wgrep-abort-changes)
       (:bind

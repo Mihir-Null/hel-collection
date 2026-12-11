@@ -21,9 +21,10 @@
     (:keymap occur-edit-mode-map
       (:bind :state normal
         "g o"  'occur-mode-goto-occurrence-other-window
-        "<escape>" 'occur-cease-edit
-        "Z Z"  'occur-cease-edit
-        "Z Q"  'occur-cease-edit))))
+        ;; There is no "Z Q": `occur-edit-mode' applies each change to the
+        ;; source buffer as it is typed, so there is nothing to abort.
+        "<escape>" (hel-collection-escape-or 'occur-cease-edit)
+        "Z Z"  'occur-cease-edit))))
 
 (provide 'hel-collection-occur)
 ;;; hel-collection-occur.el ends here
