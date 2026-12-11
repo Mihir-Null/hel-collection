@@ -10,6 +10,7 @@
 (require 'hel-collection)
 
 (declare-function jupyter-repl-restart-kernel "jupyter-repl")
+(declare-function jupyter-repl-shutdown-kernel "jupyter-repl")
 (declare-function jupyter-repl-cell-code-beginning-position "jupyter-repl")
 
 (hel-collection-setup jupyter-repl
@@ -30,7 +31,7 @@
         "] c"  'jupyter-repl-forward-cell
         "[ c"  'jupyter-repl-backward-cell
         "g r"  'hel-collection-jupyter-repl-restart-kernel
-        "Z Q"  'jupyter-repl-shutdown-kernel))))
+        "Z Q"  'hel-collection-jupyter-repl-shutdown-kernel))))
 
 (hel-collection-setup jupyter-server
   (:after-load
@@ -54,6 +55,14 @@ is easy to press out of habit: it refreshes or finds references elsewhere."
   (interactive)
   (when (y-or-n-p "Restart the kernel, losing its state? ")
     (call-interactively #'jupyter-repl-restart-kernel)))
+
+;; Z Q
+(defun hel-collection-jupyter-repl-shutdown-kernel ()
+  "Shut down the REPL's kernel after confirmation.
+\"Z Q\" aborts an edit in other modes and is easy to press out of habit."
+  (interactive)
+  (when (y-or-n-p "Shut down the kernel, losing its state? ")
+    (call-interactively #'jupyter-repl-shutdown-kernel)))
 
 ;;;; Insert keys
 
