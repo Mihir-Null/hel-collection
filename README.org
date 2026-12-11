@@ -206,11 +206,85 @@ hel-collection's own edits are undone. Bindings made in
 ~hel-collection-setup-hook~ are reapplied by a reload.
 
 The smoke tests load every mode file whose package is installed and
-check that every key we bind runs a command:
+check that every key we bind runs a command. =HEL_DEPS= is a directory with
+one subdirectory per package (an Elpaca =builds= directory or plain git
+clones); it must have Hel's dependencies, and the more of the supported
+packages it has, the more is checked. =HEL= is a checkout of Hel and
+defaults to a =hel= directory next to this repository.
 
 #+begin_src sh
 HEL_DEPS=~/.emacs.d/var/elpaca/builds test/run.sh
+HEL_DEPS=~/.emacs.d/var/elpaca/builds test/compile.sh
 #+end_src
+
+=test/compile.sh= byte-compiles a temporary copy and prints the warnings.
+CI runs both scripts with only Hel's dependencies installed
+(=.github/workflows/test.yml=; the Hel repository it tests against is
+a variable at the top of that file).
+
+** Changes in this fork
+
+Relative to the =testing= branch of [[https://github.com/helheim-emacs/hel-collection][helheim-emacs/hel-collection]].
+
+#+begin_quote
+[!IMPORTANT]
+*Changed default.* Ediff options are no longer overwritten when
+hel-collection loads, and whitespace differences are *no longer ignored*.
+To get the old behavior back:
+
+#+begin_src emacs-lisp
+(setopt ediff-diff-options "-w")
+#+end_src
+
+The side-by-side layout is still preset, but only when you have not set it
+yourself: see ~hel-collection-ediff-defaults~.
+#+end_quote
+
+*** Added
+
+- ~hel-collection-disabled-modes~ — modes ~hel-collection-init~ must skip. Set
+  it before the call (under Helheim: before its core module is loaded).
+- Bindings for [[https://github.com/d12frosted/vui.el][vui.el]] buffers: Emacs state with =j= / =k=, =TAB= / =S-TAB= or
+  =C-j= / =C-k= between widgets, =RET= to activate, =g r= to refresh, =q= to quit,
+  and Normal state inside editable fields (~hel-collection-vui-field-state~).
+- Read-only diff buffers get working =d=, =D=, =u=, =y= and =, d= in Normal state
+  (Emacs 31); =g o= visits the source.
+- Xref buffers get =n= / =N=, =g o= and =g r= like the other list modes.
+- Keys a terminal can send: =z TAB= and =z RET= in Outline, =, TAB= in
+  agent-shell, =M-RET= in Magit.
+- The local leader keymaps of Info and PDF buffers are named
+  (~hel-collection-info-local-leader-map~,
+  ~hel-collection-pdf-view-local-leader-map~), so you can add keys to them.
+- The removal of the =M-s M-…= keys by the isearch mode can be prevented by
+  adding ="ESC"= to ~hel-collection-key-denylist~.
+- Smoke tests, a byte-compile check and CI: see [[*Development][Development]].
+
+*** Changed
+
+- An error while one mode's bindings are applied is a warning that names
+  the mode; it no longer breaks the loading of the package or of the other
+  modes.
+- =<escape>= in grep-edit, wgrep, occur-edit and deadgrep-edit first
+  dismisses a selection or search highlight, and only then leaves the mode.
+- Jupyter =Z Q= asks before it shuts down the kernel.
+- The key help in Git rebase buffers is built from the keys actually bound
+  (~hel-collection-git-rebase-help~).
+
+*** Fixed
+
+- The Git rebase key help could delete the todo list when Git's messages
+  were translated.
+- ~hel-collection-restore~ and ~hel-collection-reload-file~ no longer wipe your
+  own bindings in ~global-map~, ~help-map~ and ~search-map~.
+- agent-shell: =, p= / =, P= work again (queue / remove a queued prompt), =, r=
+  resumes the queue, and loading no longer fails when agent-shell is already
+  loaded.
+- =y= in Embark Collect buffers copies the candidate at point instead of
+  signalling an error.
+- =Z Z= in Magit's log-select buffer picks the commit.
+- =C-h s= falls back to ~describe-symbol~ when helpful is not installed.
+- The README lists the supported packages, the options of individual modes
+  and the key conventions; the Magit and agent-shell READMEs match the code.
 
 ** Acknowledgments
 
