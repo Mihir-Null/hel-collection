@@ -225,7 +225,7 @@ a variable at the top of that file).
 
 ** Changes in this fork
 
-Relative to the =testing= branch of [[https://github.com/helheim-emacs/hel-collection][helheim-emacs/hel-collection]].
+Relative to the =main= branch of [[https://github.com/helheim-emacs/hel-collection][helheim-emacs/hel-collection]] (commit =7d0d050=).
 
 #+begin_quote
 [!IMPORTANT]
@@ -243,6 +243,8 @@ yourself: see ~hel-collection-ediff-defaults~.
 
 *** Added
 
+- Mode files for [[https://github.com/emacs-jupyter/jupyter][jupyter]] (REPL and kernel list), [[https://savannah.nongnu.org/projects/org-edna-el/][org-edna]], [[https://github.com/org-noter/org-noter][org-noter]],
+  [[https://github.com/nobiot/org-transclusion][org-transclusion]], [[https://github.com/vedang/pdf-tools][pdf-tools]] ([[file:modes/pdf-tools/README.org][README]]) and typst-ts-mode.
 - ~hel-collection-disabled-modes~ — modes ~hel-collection-init~ must skip. Set
   it before the call (under Helheim: before its core module is loaded).
 - Bindings for [[https://github.com/d12frosted/vui.el][vui.el]] buffers: Emacs state with =j= / =k=, =TAB= / =S-TAB= or
@@ -267,7 +269,6 @@ yourself: see ~hel-collection-ediff-defaults~.
   modes.
 - =<escape>= in grep-edit, wgrep, occur-edit and deadgrep-edit first
   dismisses a selection or search highlight, and only then leaves the mode.
-- Jupyter =Z Q= asks before it shuts down the kernel.
 - The key help in Git rebase buffers is built from the keys actually bound
   (~hel-collection-git-rebase-help~).
 
