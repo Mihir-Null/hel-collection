@@ -564,6 +564,35 @@ It shows a line of text, a button and an editable field."
               (keymap-lookup (hel-get-nested-hel-keymap Info-mode-map 'normal)
                              ","))))
 
+(ert-deftest hel-collection-test-reload-rebuilds-leader-map ()
+  "`hel-collection-reload-file' rebuilds a named local leader keymap.
+The keymap comes back as the mode file defines it, in the same object:
+a key the file no longer has is gone, a changed one is as in the file."
+  (require 'info)
+  (let ((map hel-collection-info-local-leader-map))
+    (keymap-set map "X" #'ignore)       ; as if deleted from the file
+    (keymap-set map "t" #'ignore)       ; as if edited in the file
+    (hel-collection-reload-file (hel-collection--mode-file 'info))
+    (should (eq map hel-collection-info-local-leader-map))
+    (should-not (keymap-lookup map "X"))
+    (should (eq 'Info-toc (keymap-lookup map "t")))
+    (should (eq map (keymap-lookup
+                     (hel-get-nested-hel-keymap Info-mode-map 'normal)
+                     ",")))))
+
+(ert-deftest hel-collection-test-leader-map-ignores-denylist ()
+  "The keys under a local leader are not subject to the key denylist."
+  (require 'info)
+  (let ((hel-collection-key-denylist '("t")))
+    (unwind-protect
+        (progn
+          (hel-collection-reload-file (hel-collection--mode-file 'info))
+          (should (eq 'Info-toc
+                      (keymap-lookup hel-collection-info-local-leader-map
+                                     "t"))))
+      (let ((hel-collection-key-denylist nil))
+        (hel-collection-reload-file (hel-collection--mode-file 'info))))))
+
 (ert-deftest hel-collection-test-vui ()
   "vui buffers start in Emacs state and their widget keys work with Hel."
   (skip-unless (require 'vui nil t))

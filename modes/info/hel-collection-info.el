@@ -6,16 +6,22 @@
 
 (defvar-keymap hel-collection-info-local-leader-map
   :doc "Local leader keymap for Info buffers, bound to \",\".
-Add your own keys to it with `keymap-set'."
-  "t" 'Info-toc
-  "i" 'Info-index
-  "I" 'Info-virtual-index
-  "m" 'Info-menu
-  "h" 'Info-history
-  "u" 'Info-history-back
-  "U" 'Info-history-forward)
+Add your own keys to it with `keymap-set'.")
 
 (hel-collection-setup info
+  ;; Filled here rather than in the `defvar-keymap', which is evaluated only
+  ;; once: this way `hel-collection-reload-file' rebuilds the keymap.  Not
+  ;; with `:bind', because `hel-collection-key-denylist' is not meant for
+  ;; the keys under a local leader.
+  (:keymap hel-collection-info-local-leader-map
+    (define-keymap :keymap hel-collection-info-local-leader-map
+      "t" 'Info-toc
+      "i" 'Info-index
+      "I" 'Info-virtual-index
+      "m" 'Info-menu
+      "h" 'Info-history
+      "u" 'Info-history-back
+      "U" 'Info-history-forward))
   (:after-load
     (:initial-state Info-mode normal)
     (:keymap Info-mode-map

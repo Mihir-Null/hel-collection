@@ -13,18 +13,24 @@
 
 (defvar-keymap hel-collection-pdf-view-local-leader-map
   :doc "Local leader keymap for PDF buffers, bound to \",\".
-Add your own keys to it with `keymap-set'."
-  "a" 'pdf-annot-list-annotations
-  "h" 'pdf-annot-add-highlight-markup-annotation
-  "u" 'pdf-annot-add-underline-markup-annotation
-  "s" 'pdf-annot-add-strikeout-markup-annotation
-  "n" 'pdf-annot-add-text-annotation
-  "o" 'pdf-occur
-  "t" 'pdf-outline
-  "m" 'pdf-view-midnight-minor-mode
-  "T" 'pdf-view-themed-minor-mode)
+Add your own keys to it with `keymap-set'.")
 
 (hel-collection-setup pdf-view
+  ;; Filled here rather than in the `defvar-keymap', which is evaluated only
+  ;; once: this way `hel-collection-reload-file' rebuilds the keymap.  Not
+  ;; with `:bind', because `hel-collection-key-denylist' is not meant for
+  ;; the keys under a local leader.
+  (:keymap hel-collection-pdf-view-local-leader-map
+    (define-keymap :keymap hel-collection-pdf-view-local-leader-map
+      "a" 'pdf-annot-list-annotations
+      "h" 'pdf-annot-add-highlight-markup-annotation
+      "u" 'pdf-annot-add-underline-markup-annotation
+      "s" 'pdf-annot-add-strikeout-markup-annotation
+      "n" 'pdf-annot-add-text-annotation
+      "o" 'pdf-occur
+      "t" 'pdf-outline
+      "m" 'pdf-view-midnight-minor-mode
+      "T" 'pdf-view-themed-minor-mode))
   (:after-load
     (:initial-state pdf-view-mode emacs)
     (:keymap pdf-view-mode-map
