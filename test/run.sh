@@ -1,18 +1,31 @@
 #!/usr/bin/env bash
 # Run the hel-collection smoke tests in batch.
 #
-# Target packages and dependencies are taken from an Elpaca builds
-# directory given by $HEL_DEPS; every package found there is put on the
-# load path and its autoloads are loaded.  Mode files whose target package
-# is not installed are skipped.  $HEL and $HEL_VUI name source checkouts
-# of Hel and vui.el that take precedence over the ones in $HEL_DEPS.
+# Target packages and dependencies are taken from the directory given by
+# $HEL_DEPS (an Elpaca builds directory, or plain git clones, one
+# subdirectory per package); every package found there is put on the load
+# path and its autoloads are loaded.  It must have Hel's dependencies:
+# dash, pcre2el, avy, ultra-scroll.  Mode files whose target package is
+# not installed are skipped.  Without $HEL_DEPS a few usual Elpaca
+# locations are tried.
+#
+# $HEL and $HEL_VUI name source checkouts of Hel and vui.el that take
+# precedence over the ones in $HEL_DEPS; $HEL defaults to a "hel"
+# directory next to this repository.  $EMACS selects the Emacs binary.
 # Extra arguments are passed to Emacs, e.g.:
 #   test/run.sh --eval '(setq ert-batch-backtrace-right-margin 200)'
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-deps="${HEL_DEPS:-/home/user/_.emacs.d/var/elpaca/builds}"
-hel="${HEL:-/home/user/hel}"
+deps="${HEL_DEPS:-}"
+if [ -z "$deps" ]; then
+  for dir in "$HOME/.emacs.d/elpaca/builds" \
+             "$HOME/.emacs.d/var/elpaca/builds" \
+             /home/user/_.emacs.d/var/elpaca/builds; do
+    if [ -d "$dir" ]; then deps="$dir"; break; fi
+  done
+fi
+hel="${HEL:-$(dirname "$root")/hel}"
 vui="${HEL_VUI:-}"
 emacs="${EMACS:-emacs}"
 
