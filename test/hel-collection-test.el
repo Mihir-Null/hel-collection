@@ -451,5 +451,110 @@ SHOW is the value of `git-rebase-show-instructions'."
   (should (eq 'xref-goto-xref
               (keymap-lookup xref--xref-buffer-mode-map "g o"))))
 
+;;;; vui
+
+(defvar vui-mode-map)
+(defvar hel-collection-vui-field-state)
+(declare-function vui-forward "vui")
+(declare-function widget-field-at "wid-edit")
+
+(defvar hel-collection-test-vui-clicks 0)
+
+(defun hel-collection-test--vui-buffer ()
+  "Mount a small vui component and return its buffer.
+It shows a line of text, a button and an editable field."
+  ;; `eval' keeps vui's macros out of the way when vui is not installed.
+  (eval '(progn
+           (vui-defcomponent hel-collection-test-vui ()
+             :state ((name ""))
+             :render
+             (vui-fragment
+              (vui-text "Header")
+              (vui-newline)
+              (vui-button "Click"
+                :on-click (lambda () (cl-incf hel-collection-test-vui-clicks)))
+              (vui-newline)
+              (vui-text "Name: ")
+              (vui-field :value name :size 10
+                         :on-change (lambda (v) (vui-set-state :name v)))
+              (vui-newline)
+              (vui-text "Footer")))
+           (vui-mount (vui-component 'hel-collection-test-vui)
+                      "*hel-collection-test-vui*" t))
+        t)
+  (get-buffer "*hel-collection-test-vui*"))
+
+(defun hel-collection-test--command (command)
+  "Call COMMAND as the command loop would, as far as Hel is concerned."
+  (call-interactively command)
+  (run-hooks 'post-command-hook)
+  (hel-update-active-keymaps))
+
+(ert-deftest hel-collection-test-vui ()
+  "vui buffers start in Emacs state and their widget keys work with Hel."
+  (skip-unless (require 'vui nil t))
+  (should (memq 'vui (hel-collection-modes)))
+  (let ((buffer (hel-collection-test--vui-buffer))
+        (hel-collection-vui-field-state 'normal))
+    (unwind-protect
+        (with-current-buffer buffer
+          (should (derived-mode-p 'vui-mode))
+          (hel-local-mode 1)
+          (hel-update-active-keymaps)
+          (should (eq hel-state 'emacs))
+          (goto-char (point-min))
+          ;; Outside of widgets.
+          (should (eq 'next-line (key-binding "j")))
+          (should (eq 'previous-line (key-binding "k")))
+          (should (eq 'vui-quit (key-binding "q")))
+          (should (eq 'vui-refresh (key-binding "gr")))
+          (should (eq 'beginning-of-buffer (key-binding "gg")))
+          (should (eq 'vui-forward (key-binding (kbd "TAB"))))
+          (should (eq 'vui-forward (key-binding (kbd "<tab>"))))
+          (should (eq 'vui-backward (key-binding (kbd "<backtab>"))))
+          (should (eq 'vui-forward (key-binding (kbd "C-j"))))
+          (should (eq 'vui-backward (key-binding (kbd "C-k"))))
+          ;; On the button: RET activates it, in a terminal as well.
+          (hel-collection-test--command #'vui-forward)
+          (should (looking-at-p "\\[Click\\]"))
+          (should (eq hel-state 'emacs))
+          (should (eq 'push-button (key-binding (kbd "RET"))))
+          (should (eq 'vui-forward (key-binding (kbd "TAB"))))
+          (setq hel-collection-test-vui-clicks 0)
+          (call-interactively (key-binding (kbd "RET")))
+          (should (= 1 hel-collection-test-vui-clicks))
+          ;; In the field: Normal state, the widget keys still work.
+          (hel-collection-test--command #'vui-forward)
+          (should (widget-field-at (point)))
+          (should (eq hel-state 'normal))
+          (should (eq 'hel-insert (key-binding "i")))
+          (should (eq 'vui-forward (key-binding (kbd "TAB"))))
+          (should (eq 'vui-backward (key-binding (kbd "<backtab>"))))
+          (should (eq 'vui-field-activate (key-binding (kbd "RET"))))
+          (hel-insert-state 1)
+          (hel-update-active-keymaps)
+          (should (eq 'self-insert-command (key-binding "q")))
+          (should (eq 'self-insert-command (key-binding "g")))
+          (should (eq 'vui-forward (key-binding (kbd "TAB"))))
+          (hel-normal-state 1)
+          ;; Leaving the field returns to Emacs state.
+          (hel-collection-test--command #'vui-forward)
+          (should-not (widget-field-at (point)))
+          (should (eq hel-state 'emacs))
+          ;; Normal state entered by hand is left alone.
+          (goto-char (point-min))
+          (hel-normal-state 1)
+          (run-hooks 'post-command-hook)
+          (should (eq hel-state 'normal))
+          (hel-emacs-state 1)
+          ;; Opting out.
+          (setq hel-collection-vui-field-state nil)
+          (hel-collection-test--command #'vui-forward)
+          (hel-collection-test--command #'vui-forward)
+          (should (widget-field-at (point)))
+          (should (eq hel-state 'emacs))
+          (should (eq 'self-insert-command (key-binding "j"))))
+      (kill-buffer buffer))))
+
 (provide 'hel-collection-test)
 ;;; hel-collection-test.el ends here
