@@ -310,5 +310,45 @@ then errors are signaled instead of being reported as warnings."
     (should (commandp (keymap-lookup (symbol-value map) "TAB")))
     (should (commandp (keymap-lookup (symbol-value map) "<tab>")))))
 
+(defvar git-rebase-comment-re)
+(defvar git-rebase-show-instructions)
+(declare-function hel-collection-git-rebase-mode-show-keybindings
+                  "hel-collection-magit")
+
+(defun hel-collection-test--rebase-help (text &optional show)
+  "Return TEXT after the git-rebase help rewriter has run on it.
+SHOW is the value of `git-rebase-show-instructions'."
+  (with-temp-buffer
+    (insert text)
+    (let ((comment-start "#")
+          (git-rebase-comment-re "^#")
+          (git-rebase-show-instructions show))
+      (hel-collection-git-rebase-mode-show-keybindings))
+    (buffer-string)))
+
+(ert-deftest hel-collection-test-git-rebase-help-keeps-todo ()
+  "The rebase help rewriter never deletes the todo list."
+  (skip-unless (featurep 'git-rebase))
+  (let ((translated "pick 1234567 one\npick 89abcde two\n\n# Befehle:\n# p, pick\n")
+        (english "pick 1234567 one\npick 89abcde two\n\n# Rebase a..b onto c\n#\n# Commands:\n# p, pick <commit> = use commit\n"))
+    ;; No \"Commands:\" marker: leave the buffer alone.
+    (should (equal translated (hel-collection-test--rebase-help translated t)))
+    (should (equal "pick 1234567 one\n"
+                   (hel-collection-test--rebase-help "pick 1234567 one\n" t)))
+    ;; Instructions turned off.
+    (should (equal english (hel-collection-test--rebase-help english nil)))
+    ;; The normal case: the todo stays, the help shows our keys.
+    (let ((result (hel-collection-test--rebase-help english t)))
+      (should (string-prefix-p
+               "pick 1234567 one\npick 89abcde two\n\n# Rebase a..b onto c\n#\n# Commands:\n"
+               result))
+      (should (string-match-p "^# p +pick <commit>" result))
+      (should (string-match-p "^# M-j / M-k +rearrange commits" result))
+      (should (string-match-p "^# Z Z +proceed rebase" result))
+      (should (string-match-p "^# Z Q +abort rebase" result))
+      ;; \"i\" is `undefined' in the rebase keymap, so it is not advertised.
+      (should-not (string-match-p "switch to normal state" result))
+      (should-not (string-match-p "p, pick" result)))))
+
 (provide 'hel-collection-test)
 ;;; hel-collection-test.el ends here

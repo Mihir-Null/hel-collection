@@ -270,61 +270,130 @@
     (set-mark-command nil)))
 
 (defvar git-rebase-comment-re)
+(defvar git-rebase-show-instructions)
+(defvar git-rebase-mode-map)
+(defvar with-editor-mode-map)
+
+(defvar hel-collection-git-rebase-help
+  '(((git-rebase-move-line-down git-rebase-move-line-up)
+     "rearrange commits")
+    (git-rebase-pick   "pick <commit> = use commit")
+    (git-rebase-reword "reword <commit> = use commit, but edit the commit message")
+    (git-rebase-edit   "edit <commit> = use commit, but stop for amending")
+    (git-rebase-squash "squash <commit> = use commit, but meld into previous commit")
+    (git-rebase-fixup  "fixup <commit> = use commit, but meld into previous commit,"
+                       "                 dropping <commit>'s message")
+    (git-rebase-alter  "fixup -C <commit> = use commit, but meld into previous commit,"
+                       "                    dropping previous commit's message")
+    (git-rebase-squish "fixup -c <commit> = use commit, but meld into previous commit,"
+                       "                    dropping previous commit's message, and open the editor")
+    (git-rebase-exec   "exec <command> = run command (the rest of the line) using shell")
+    (git-rebase-break  "break = stop here (continue rebase later with 'git rebase --continue')")
+    (git-rebase-drop   "drop <commit> = remove commit")
+    (git-rebase-kill-line "kill the line = remove commit")
+    (git-rebase-label  "label <label> = label current HEAD with a name")
+    (git-rebase-reset  "reset <label> = reset HEAD to a label")
+    (git-rebase-merge  "merge [-C <commit> | -c <commit>] <label> [# <oneline>]"
+                       "  create a merge commit using the original merge commit's"
+                       "  message (or the oneline, if no original merge commit was"
+                       "  specified); use -c <commit> to reword the commit message")
+    (git-rebase-update-ref
+     "update-ref <ref> = track a placeholder for the <ref> to be updated"
+     "                   to this position in the new commits. The <ref> is"
+     "                   updated at the end of the rebase")
+    (git-rebase-show-commit "show commit in another window")
+    (git-rebase-undo        "undo last change")
+    (hel-normal-state       "switch to normal state")
+    (with-editor-finish     "proceed rebase")
+    (with-editor-cancel     "abort rebase"))
+  "The key help shown in the comment of a Git rebase buffer.
+Each element is (COMMANDS LINE...): COMMANDS is a command or a list of
+commands, LINE the description and its continuation lines.  The keys
+are looked up when the buffer is set up, so the help follows your own
+bindings; an entry whose commands have no key is left out.")
+
+(defun hel-collection--git-rebase-key (command)
+  "Return the description of the key that runs COMMAND in a rebase buffer.
+A command usually sits on several keys.  Prefer the ones bound after
+hel-collection took its snapshot of the keymap — ours and the user's —
+to the package's own, and among those the shortest."
+  (let* ((pristine (gethash 'git-rebase-mode-map hel-collection--pristine))
+         (new-key-p (lambda (key)
+                      (not (and pristine
+                                (eq command (lookup-key pristine key))))))
+         (state-map (hel-get-nested-hel-keymap with-editor-mode-map 'emacs))
+         (where-is (lambda (keymap)
+                     ;; Menu bar entries are not keys one can type.
+                     (--remove (memq (aref it 0) '(menu-bar tool-bar))
+                               (where-is-internal command (list keymap)))))
+         (keys (or (funcall where-is git-rebase-mode-map)
+                   (and state-map (funcall where-is state-map))
+                   (funcall where-is with-editor-mode-map))))
+    (-some->> (or (-filter new-key-p keys) keys)
+      (-map #'key-description)
+      (-min-by (lambda (a b) (> (string-width a) (string-width b)))))))
+
+(defun hel-collection--git-rebase-help-lines ()
+  "Return the lines of `hel-collection-git-rebase-help' as propertized strings."
+  (cl-flet ((key (str)
+              (propertize str 'font-lock-face 'help-key-binding))
+            (comment (str)
+              (propertize str 'font-lock-face 'font-lock-comment-face)))
+    (let* ((entries
+            (-keep (-lambda ((commands . lines))
+                     (let ((keys (-keep #'hel-collection--git-rebase-key
+                                        (ensure-list commands))))
+                       (when (= (length keys) (length (ensure-list commands)))
+                         (cons keys lines))))
+                   hel-collection-git-rebase-help))
+           (width (->> entries
+                       (-map (-lambda ((keys))
+                               (string-width (string-join keys " / "))))
+                       (-max)
+                       (+ 2))))
+      (-mapcat
+       (-lambda ((keys line . continuation))
+         (let ((keys-width (string-width (string-join keys " / "))))
+           (cons (concat (mapconcat #'key keys (comment " / "))
+                         (comment (make-string (- width keys-width) ?\s))
+                         (comment line))
+                 (-map (lambda (str)
+                         (comment (concat (make-string width ?\s) str)))
+                       continuation))))
+       entries))))
 
 (defun hel-collection-git-rebase-mode-show-keybindings ()
   "Modify the \"Commands:\" section of the comment Git generates.
-Modify that section to replace Git's one-letter command abbreviation,
-with the key bindings used in Magit."
-  (let ((inhibit-read-only t))
-    ;; (save-excursion
-    ;;   (save-match-data))
-    (goto-char (point-min))
-    (re-search-forward (concat git-rebase-comment-re "\\s-+Commands:")
-                       nil t)
-    (delete-region (point) (point-max))
-    (cl-flet ((key (str)
-                (propertize str 'font-lock-face 'help-key-binding))
-              (comment (str)
-                (propertize str 'font-lock-face 'font-lock-comment-face)))
-      (-> (list ""
-                (concat (key "M-j") (comment " / ") (key "M-k") (comment " rearrange commits"))
-                (concat (key "p") (comment "  pick <commit> = use commit"))
-                (concat (key "r") (comment "  reword <commit> = use commit, but edit the commit message"))
-                (concat (key "e") (comment "  edit <commit> = use commit, but stop for amending"))
-                (concat (key "s") (comment "  squash <commit> = use commit, but meld into previous commit"))
-                (concat (key "f") (comment "  fixup <commit> = use commit, but meld into previous commit,"))
-                (comment "                    dropping <commit>'s message")
-                (concat (key "F") (comment "  fixup -C <commit> = use commit, but meld into previous commit,"))
-                (comment "                       dropping previous commit's message")
-                (concat (key "S") (comment "  fixup -c <commit> = use commit, but meld into previous commit"))
-                (comment "            dropping previous commit's message, and open the editor")
-                (concat (key "x") (comment "  exec <command> = run command (the rest of the line using shell"))
-                (concat (key "b") (comment "  break = stop here (continue rebase later with 'git rebase --continue'"))
-                (concat (key "d") (comment "  drop <commit> = remove commit"))
-                (concat (key "l") (comment "  label <label> = label current HEAD with a name"))
-                (concat (key "t") (comment "  reset <label> = reset HEAD to a label"))
-                (concat (key "m") (comment "  merge [-C <commit> | -c <commit>] <label> [# <oneline>]"))
-                (comment "        create a merge commit using the original merge commit's")
-                (comment "        message (or the oneline, if no original merge commit was")
-                (comment "        specified); use -c <commit> to reword the commit message")
-                (concat (key "U") (comment "  update-ref <ref> = track a placeholder for the <ref> to be updated"))
-                (comment "                      to this position in the new commits. The <ref> is")
-                (comment "                      updated at the end of the rebase")
-                (concat (key "RET") (comment " show commit in another window"))
-                (concat (key "u") (comment "   undo last change"))
-                (concat (key "i") (comment "   switch to normal state"))
-                (concat (key "ZZ") (comment "  proceed rebase"))
-                (concat (key "ZQ") (comment "  abort rebase"))
-                ""
-                (comment "these lines can be re-ordered; they are executed from top to bottom.")
-                ""
-                (comment "if you remove a line here that commit will be lost.")
-                ""
-                (comment "however, if you remove everything, the rebase will be aborted.")
-                "")
-          (string-join (comment (concat "\n" comment-start " ")))
-          (insert)))
-    (goto-char (point-min))))
+Replace that section, which lists Git's one-letter command
+abbreviations, with the key bindings in effect (see
+`hel-collection-git-rebase-help').
+
+Do nothing when `git-rebase-show-instructions' is nil, or when the
+\"Commands:\" line is not found, for example because Git's messages are
+translated: the todo list above it must never be touched."
+  (let ((inhibit-read-only t)
+        (comment (lambda (str)
+                   (propertize str 'font-lock-face 'font-lock-comment-face))))
+    (save-excursion
+      (goto-char (point-min))
+      (when (and git-rebase-show-instructions
+                 (re-search-forward (concat git-rebase-comment-re
+                                            "\\s-+Commands:")
+                                    nil t))
+        (delete-region (point) (point-max))
+        (-> (append
+             '("")
+             (hel-collection--git-rebase-help-lines)
+             (-map comment
+                   '(""
+                     "These lines can be re-ordered; they are executed from top to bottom."
+                     ""
+                     "If you remove a line here THAT COMMIT WILL BE LOST."
+                     ""
+                     "However, if you remove everything, the rebase will be aborted."))
+             '(""))
+            (string-join (funcall comment (concat "\n" comment-start " ")))
+            (insert))))))
 
 ;;; With-editor
 
@@ -373,6 +442,7 @@ with the key bindings used in Magit."
 ;;; Commands
 
 (defun hel-collection-magit-toggle-selection ()
+  "Start a selection at point, or cancel the active one."
   (interactive)
   (if (use-region-p)
       (deactivate-mark)
