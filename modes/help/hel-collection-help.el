@@ -24,7 +24,8 @@
         "F"   'describe-face
         "M"   'describe-keymap
         "o"   'describe-syntax ;; swap "s" and "o"
-        "s"   'helpful-symbol
+        ;; helpful and Embark are optional.
+        "s"   (hel-collection-command-or 'helpful-symbol 'describe-symbol)
         "S"   'info-lookup-symbol
         "RET" 'info-display-manual ;; originally `view-order-manuals'
         "d"   'apropos-documentation
@@ -34,7 +35,7 @@
         "b" (cons "bindings"
                   (define-keymap
                     "b" 'describe-bindings
-                    "B" 'embark-bindings ;; alternative for `describe-bindings'
+                    "B" (hel-collection-command-or 'embark-bindings) ;; alternative for `describe-bindings'
                     "i" 'which-key-show-minor-mode-keymap
                     "m" 'which-key-show-major-mode
                     "t" 'which-key-show-top-level

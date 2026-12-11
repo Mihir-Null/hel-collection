@@ -101,7 +101,9 @@ KEYMAP-SYMBOL names the keymap it was found in."
       (commandp def)
       (keymapp def)
       (stringp def) (vectorp def)     ; keyboard macro
-      (eq (car-safe def) 'menu-item)
+      ;; (menu-item NAME COMMAND . PROPERTIES): check the command.
+      (and (eq (car-safe def) 'menu-item)
+           (hel-collection-test--runnable-p (nth 2 def) keymap-symbol))
       (and (symbolp def) (not (fboundp def))
            (hel-collection-test--defined-in-source-p def))
       (and (symbolp def) (fboundp def)
@@ -450,6 +452,18 @@ SHOW is the value of `git-rebase-show-instructions'."
               (keymap-lookup xref--xref-buffer-mode-map "g r")))
   (should (eq 'xref-goto-xref
               (keymap-lookup xref--xref-buffer-mode-map "g o"))))
+
+(ert-deftest hel-collection-test-command-or ()
+  "Keys for optional packages fall back when the command is missing."
+  (let ((map (define-keymap
+               "a" (hel-collection-command-or 'hel-collection-test-no-such-command
+                                              'describe-symbol)
+               "b" (hel-collection-command-or 'hel-collection-test-no-such-command)
+               "c" (hel-collection-command-or 'ignore 'describe-symbol))))
+    (should (eq 'describe-symbol (keymap-lookup map "a")))
+    (should-not (keymap-lookup map "b"))
+    (should (eq 'ignore (keymap-lookup map "c"))))
+  (should (commandp (keymap-lookup help-map "s"))))
 
 ;;;; vui
 

@@ -246,6 +246,14 @@ usual meaning, `hel-normal-state-escape'; only a further Escape runs
 COMMAND.  \\[describe-key] and which-key show COMMAND itself."
   `(menu-item "" ,command :filter hel-collection--escape-filter))
 
+(defun hel-collection-command-or (command &optional fallback)
+  "Return a key definition that runs COMMAND if it is available.
+For commands of packages hel-collection does not depend on.  When
+COMMAND is not defined at the time the key is pressed, the key runs
+FALLBACK instead, or is unbound if FALLBACK is nil."
+  `(menu-item "" ,command
+              :filter ,(lambda (cmd) (if (fboundp cmd) cmd fallback))))
+
 ;;; Error isolation
 
 (defun hel-collection--current-mode ()
