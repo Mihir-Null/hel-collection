@@ -163,8 +163,9 @@
     ;;
     (:keymap magit-log-select-mode-map
       (:bind
-        "Z Z"  'magit-log-select-quit
+        "Z Z"  'magit-log-select-pick
         "Z Q"  'magit-log-select-quit))
+    (put 'magit-log-select-pick :advertised-binding [?Z ?Z])
     (put 'magit-log-select-quit :advertised-binding [?Z ?Q])))
 
 ;; magit-reflog-mode-map
