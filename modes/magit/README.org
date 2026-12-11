@@ -28,14 +28,16 @@ hidden commands.
 |----------+---------+---------------------------------------------------|
 | =j=        | =<down>=  | next line                                         |
 | =k=        | =<up>=    | previous line                                     |
-| =C-j=      | =n=       | ~magit-section-forward~                             |
-| =C-k=      | =p=       | ~magit-section-backward~                            |
-| =a=        | =a=       | ~magit-apply~                                       |
+| =C-j=      | =M-n=     | ~magit-section-forward-sibling~                     |
+| =C-k=      | =M-p=     | ~magit-section-backward-sibling~                    |
+| =z j=      | =n=       | ~magit-section-forward~                             |
+| =z k=      | =p=       | ~magit-section-backward~                            |
+| =a=        | =a=       | ~magit-cherry-apply~                                |
 | =A=        | =A=       | ~magit-cherry-pick~                                 |
 | =b=        | =b=       | ~magit-branch~                                      |
 | =B=        | =B=       | ~magit-bisect~                                      |
 | =c=        | =c=       | ~magit-commit~                                      |
-| =C=        | =C=       | ~magit-commit-add-log~                              |
+| =C=        | =C=       | ~magit-clone~                                       |
 | =d=        | =k=       | ~magit-delete-thing~ — discard hunk / delete brunch |
 | =D=        | =K=       | ~magit-file-untrack~                                |
 | =,d=       | =d=       | ~magit-diff~                                        |
@@ -45,7 +47,7 @@ hidden commands.
 | =f=        | =f=       | ~magit-fetch~                                       |
 | =F=        | =F=       | ~magit-pull~                                        |
 | =h= or =?=   | =h= or =?=  | ~magit-dispatch~                                    |
-| =,i=       | =i=       | ~magit-gitignore~                                   |
+| =i= or =,i=  | =i=       | ~magit-gitignore~                                   |
 | =I=        | =I=       | ~magit-init~                                        |
 | =l=        | =l=       | ~magit-log~                                         |
 | =L=        | =L=       | ~magit-log-refresh~                                 |
@@ -60,14 +62,14 @@ hidden commands.
 | =Q= or =;=   | =Q= or =:=  | ~magit-git-command~                                 |
 | =r=        | =r=       | ~magit-rebase~                                      |
 | =R=        | =R=       | ~magit-file-rename~                                 |
-| =s=        | =s=       | ~magit-stage~                                       |
+| =s=        | =s=       | ~magit-stage-files~                                 |
 | =S=        | =S=       | ~magit-stage-modified~                              |
 | =t=        | =t=       | ~magit-tag~                                         |
 | =T=        | =T=       | ~magit-notes~                                       |
-| =u=        | =u=       | ~magit-unstage~                                     |
+| =u=        | =u=       | ~magit-unstage-files~                               |
 | =U=        | =U=       | ~magit-unstage-all~                                 |
 | =v=        | =C-SPC=   | toggle selection                                  |
-| =,v=       | =v=       | ~magit-reverse~                                     |
+| =,v=       | =v=       | ~magit-revert-no-commit~                            |
 | =,V=       | =V=       | ~magit-revert~                                      |
 | =w=        | =w=       | ~magit-am~                                          |
 | =W=        | =W=       | ~magit-patch~                                       |
@@ -88,8 +90,8 @@ hidden commands.
 | =,?= or =H=  | =H=       | ~magit-describe-section~                            |
 | =,e=       | =C-c C-e= | ~magit-edit-thing~                                  |
 | =,o=       | =C-c C-o= | ~magit-browse-thing~                                |
-| =,n=       | =C-c C-r= | ~magit-next-reference~                              |
-| =,p= or =,N= |         | ~magit-previous-reference~                          |
+| =g n=      | =C-c C-r= | ~magit-next-reference~                              |
+| =g p= or =g N= |       | ~magit-previous-reference~                          |
 | =,y=       | =C-c C-w= | ~magit-copy-thing~                                  |
 
 *** Status buffer (~magit-status-mode-map~)
@@ -97,15 +99,9 @@ hidden commands.
 | Hel | Magit | Command                                |
 |-----+-------+----------------------------------------|
 | =/=   | =j=     | ~magit-status-jump~                      |
-| =gz=  |       | ~magit-jump-to-stashes~                  |
-| =gt=  |       | ~magit-jump-to-tracked~                  |
-| =gn=  |       | ~magit-jump-to-untracked~                |
-| =gs=  |       | ~magit-jump-to-staged~                   |
-| =gu=  |       | ~magit-jump-to-unstaged~                 |
-| =gf=  |       | ~magit-jump-to-unpulled-from-upstream~   |
-| =gF=  |       | ~magit-jump-to-unpulled-from-pushremote~ |
-| =gp=  |       | ~magit-jump-to-unpushed-to-upstream~     |
-| =gP=  |       | ~magit-jump-to-unpushed-to-pushremote~   |
+
+There are no per-section jump keys (=g s=, =g u=, ...): =/= opens the
+~magit-status-jump~ menu, which offers them all.
 
 **** Sections
 
@@ -114,7 +110,7 @@ hidden commands.
 
 | Hel   | Magit   | Command                        |
 |-------+---------+--------------------------------|
-| =C-RET= | =C-RET=   | ~magit-diff-visit-worktree-file~ |
+| =C-RET= or =M-RET= | =C-RET= | ~magit-diff-visit-worktree-file~ |
 | =,t=    | =C-c C-t= | ~magit-diff-trace-definition~    |
 | =,e=    | =C-c C-e= | ~magit-diff-edit-hunk-commit~    |
 
@@ -124,7 +120,7 @@ hidden commands.
 |-----+---------+-------------------------------|
 | =C-j= | =C-c C-n= | ~magit-log-move-to-parent~      |
 | =C-o= | =C-c C-b= | ~magit-go-backward~             |
-| =C-i= | =C-c C-f= | ~magit-go-forward~              |
+| =C-i= | =C-c C-f= | ~magit-go-forward~ (graphical frames only: in a terminal =C-i= is =TAB=) |
 | =/=   | =j=       | ~magit-log-move-to-revision~    |
 | ~=~   | ~=~       | ~magit-log-toggle-commit-limit~ |
 | =+=   | =+=       | ~magit-log-double-commit-limit~ |
@@ -136,4 +132,4 @@ hidden commands.
 |-----+---------+--------------------------------|
 | =g d= | =j=       | ~magit-jump-to-diffstat-or-diff~ |
 | =C-o= | =C-c C-b= | ~magit-go-backward~              |
-| =C-i= | =C-c C-f= | ~magit-go-forward~               |
+| =C-i= | =C-c C-f= | ~magit-go-forward~ (graphical frames only) |
