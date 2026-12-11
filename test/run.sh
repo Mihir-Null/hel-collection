@@ -21,7 +21,8 @@ deps="${HEL_DEPS:-}"
 if [ -z "$deps" ]; then
   for dir in "$HOME/.emacs.d/elpaca/builds" \
              "$HOME/.emacs.d/var/elpaca/builds" \
-             /home/user/_.emacs.d/var/elpaca/builds; do
+             "${XDG_CONFIG_HOME:-$HOME/.config}/emacs/elpaca/builds" \
+             "${XDG_CONFIG_HOME:-$HOME/.config}/emacs/var/elpaca/builds"; do
     if [ -d "$dir" ]; then deps="$dir"; break; fi
   done
 fi
