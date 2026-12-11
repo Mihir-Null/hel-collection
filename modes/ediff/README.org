@@ -18,3 +18,22 @@
 | =H=           | =h=          | toggle highlighting       |
 | =C-z=         | =z=          | ~ediff-suspend~             |
 | =ua=, =ub=, =uc=  | =ra=, =rb=, =rc= | restore old diff          |
+
+** Options
+
+Ediff's own options are not overwritten. When Ediff loads, the options
+listed in ~hel-collection-ediff-defaults~ are preset, but only those you
+have left at their standard value: by default the side-by-side layout
+(~ediff-split-window-function~) and the single-frame control panel
+(~ediff-window-setup-function~), which the =h= / =l= keys expect.
+
+#+begin_src emacs-lisp
+;; Leave Ediff's options alone:
+(setopt hel-collection-ediff-defaults nil)
+;; Ignore whitespace, as earlier versions of this file did for everyone:
+(setopt ediff-diff-options "-w")
+#+end_src
+
+The keys honour ~hel-collection-key-denylist~, and
+~hel-collection-setup-hook~ runs for the feature ~ediff~ at the start of
+every Ediff session.

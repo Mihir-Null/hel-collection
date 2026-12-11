@@ -54,6 +54,19 @@ Or name the ones you want:
 (hel-collection-init '(grep compile))
 #+end_src
 
+To get everything except a few modes, list those in
+~hel-collection-disabled-modes~ *before* the call:
+
+#+begin_src emacs-lisp
+(setopt hel-collection-disabled-modes '(isearch ediff))
+(hel-collection-init)
+#+end_src
+
+This is also the way to opt out when a framework such as Helheim calls
+~(hel-collection-init)~ for you: set the option before the framework is
+loaded. The names are those of the directories under =modes/=, see
+[[*Supported packages][Supported packages]].
+
 #+begin_quote
 [!IMPORTANT]
 Call it *early* in your init file. It only registers ~with-eval-after-load~
@@ -72,6 +85,24 @@ exactly as it was.
 (setopt hel-collection-key-denylist '("SPC" "C-c"))
 #+end_src
 
+Denying a prefix key denies everything under it. The list is read at the
+moment a key is bound, that is when the target package loads, so set it
+before ~hel-collection-init~ is called and before the packages are loaded;
+changing it later does not undo bindings that were already made.
+
+Two things are not filtered: the keys inside a nested keymap that a mode
+file binds as a whole, such as the keys under a local leader =,= (deny =,=
+itself instead), and the keys of Transient menus.
+
+*** When a mode file fails
+
+An error while a mode's bindings are applied — a keymap the package has
+renamed, for instance — does not break the loading of the package or of
+your configuration. You get a warning that names the mode, and the rest
+of that mode's bindings are skipped. Set ~debug-on-error~ to get
+a backtrace instead, or add the mode to ~hel-collection-disabled-modes~
+until it is fixed.
+
 *** Running code after a package is set up
 
 ~hel-collection-setup-hook~ runs once a feature has loaded and hel-collection has
@@ -81,24 +112,100 @@ finished with it.
 (add-hook 'hel-collection-setup-hook
           (lambda (feature keymaps &rest _)
             (pcase feature
-              ('dired (hel-keymap-set dired-mode-map
-                        "T" #'my-dired-command)))))
+              ('magit (hel-keymap-set magit-mode-map
+                        "T" #'my-magit-command)))))
 #+end_src
 
 Each function is called with ~(FEATURE KEYMAPS &rest _)~: the feature the form
 waited on, and the keymap symbols it touched. The ~&rest _~ is required.
+An error in a hook function is reported as a warning.
+
+Ediff builds its keymap anew for every session, so for ~ediff~ the hook
+runs once per Ediff session, with ~(ediff-mode-map)~ as the keymaps.
+
+*** Options of individual modes
+
+| Option                         | Mode  | What it does                                               |
+|--------------------------------+-------+------------------------------------------------------------|
+| ~hel-collection-ediff-defaults~  | ediff | Ediff options to preset when you have not set them yourself |
+| ~hel-collection-vui-field-state~ | vui   | Hel state inside the editable fields of vui buffers          |
+| ~hel-collection-git-rebase-help~ | magit | The key help shown in Git rebase buffers (a variable)        |
+
+hel-collection never overwrites a user option of a target package that
+you have set.
+
+** Supported packages
+
+| Mode             | Package                          | Notes                                                    |
+|------------------+----------------------------------+----------------------------------------------------------|
+| agent-shell      | [[https://github.com/xenodium/agent-shell][agent-shell]]                      | [[file:modes/agent-shell/README.org][README]]                                                   |
+| calendar         | calendar (built-in)              |                                                          |
+| compile          | compile (built-in)               |                                                          |
+| deadgrep         | [[https://github.com/Wilfred/deadgrep][deadgrep]]                         |                                                          |
+| diff-mode        | diff-mode (built-in)             | the read-only keys need Emacs 31                         |
+| ediff            | ediff (built-in)                 | [[file:modes/ediff/README.org][README]]; presets two layout options                        |
+| embark           | [[https://github.com/oantolin/embark][Embark]]                           |                                                          |
+| grep             | grep (built-in), [[https://github.com/mhayashi1120/Emacs-wgrep][wgrep]]           |                                                          |
+| help             | help (built-in)                  | prunes ~help-map~; uses helpful and Embark when installed  |
+| info             | info (built-in)                  |                                                          |
+| isearch          | isearch (built-in)               | *unbinds* the Isearch keys, including all of =M-s M-…=       |
+| jupyter          | [[https://github.com/emacs-jupyter/jupyter][jupyter]]                          |                                                          |
+| magit            | [[https://github.com/magit/magit][Magit]], git-rebase, with-editor   | [[file:modes/magit/README.org][README]]                                                   |
+| magit-section    | magit-section                    |                                                          |
+| man              | man (built-in)                   |                                                          |
+| occur            | occur (built-in)                 |                                                          |
+| org-edna         | [[https://savannah.nongnu.org/projects/org-edna-el/][org-edna]]                         |                                                          |
+| org-noter        | [[https://github.com/org-noter/org-noter][org-noter]]                        |                                                          |
+| org-transclusion | [[https://github.com/nobiot/org-transclusion][org-transclusion]]                 |                                                          |
+| outline          | outline (built-in)               |                                                          |
+| pdf-tools        | [[https://github.com/vedang/pdf-tools][pdf-tools]]                        | [[file:modes/pdf-tools/README.org][README]]                                                   |
+| tempel           | [[https://github.com/minad/tempel][Tempel]]                           |                                                          |
+| typst-ts-mode    | typst-ts-mode                    | also binds typst-preview and typst-overlay commands        |
+| vertico          | [[https://github.com/minad/vertico][Vertico]]                          |                                                          |
+| vui              | [[https://github.com/d12frosted/vui.el][vui.el]]                           | Normal state inside editable fields                      |
+| vundo            | [[https://github.com/casouri/vundo][vundo]]                            |                                                          |
+| xref             | xref (built-in)                  |                                                          |
+
+None of these packages is a dependency: a mode file does nothing until
+its package is loaded.
 
 ** Key conventions
 
-| Key | Means                       |
-|-----+-----------------------------|
-| =q=   | quit / bury                 |
-| =g r= | revert, refresh             |
-| =i=   | enter the editable sub-mode |
-| =RET= | act on the thing at point   |
-| =Z Z= | finish                      |
-| =Z Q= | abort an edit               |
-| =,=   | local leader                |
+| Key       | Means                                                               |
+|-----------+---------------------------------------------------------------------|
+| =q=         | quit / bury                                                         |
+| =g r=       | revert, refresh (in text buffers such as Man it stays Hel's "references") |
+| =i=         | enter the editable sub-mode                                         |
+| =RET=       | act on the thing at point                                           |
+| =o=         | show the thing at point in another window, stay in the list         |
+| =g o=       | visit the thing at point in another window                          |
+| =n= / =N=     | next / previous result in list buffers                              |
+| =C-j= / =C-k= | next / previous item                                                |
+| =Z Z=       | finish                                                              |
+| =Z Q=       | abort an edit, where the mode can (wgrep, with-editor, org-edna, agent-shell compose) |
+| =<escape>=  | in an editable sub-mode: dismiss the selection, then leave the mode |
+| =,=         | local leader                                                        |
+
+Keys bound as function keys (=<tab>=, =<return>=) are also bound as =TAB= and
+=RET= where a terminal would otherwise not reach them.
+
+** Development
+
+~M-x hel-collection-reload-file~ in a mode file reapplies its bindings
+without restarting Emacs, and ~M-x hel-collection-restore~ undoes
+hel-collection's changes. Both reset the keymaps involved to the state
+they had before hel-collection first touched them, so bindings that you
+or other packages added to those keymaps since then are dropped as well —
+except in ~global-map~, ~help-map~ and ~search-map~, where only
+hel-collection's own edits are undone. Bindings made in
+~hel-collection-setup-hook~ are reapplied by a reload.
+
+The smoke tests load every mode file whose package is installed and
+check that every key we bind runs a command:
+
+#+begin_src sh
+HEL_DEPS=~/.emacs.d/var/elpaca/builds test/run.sh
+#+end_src
 
 ** Acknowledgments
 

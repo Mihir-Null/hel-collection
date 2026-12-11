@@ -5,11 +5,16 @@
 
 ** Install
 
+These bindings are part of hel-collection; there is no separate package
+to install. =(hel-collection-init)= enables them along with all the other
+modes. To enable only this one:
+
 #+begin_src emacs-lisp
-(use-package hel-agent-shell
-  :vc (:url "https://github.com/helheim-emacs/hel-agent-shell.git" :rev "main")
-  :after agent-shell)
+(hel-collection-init '(agent-shell))
 #+end_src
+
+The commands and keymaps of this file are named =hel-agent-shell-*=, after
+the package they came from.
 
 ** Usage
 *** Keys available in all modes
@@ -17,13 +22,16 @@
 | Key       | Action                                           |
 |-----------+--------------------------------------------------|
 | =, v=       | switch shell / viewport mode                     |
-| =, <tab>=   | cycle session mode                               |
+| =, TAB=     | cycle session mode                               |
 | =, RET=     | set session mode                                 |
 | =, m=       | set model                                        |
 | =, s=       | take a screenshot and send it                    |
 | =, !=       | execute shell command and insert its output      |
 | =, t=       | show token usage                                 |
-| =, p= / =, P= | add / remove pending request while model is busy |
+| =, p= / =, P= | queue a prompt / remove a queued one while the agent is busy |
+| =, r=       | resume the prompt queue                          |
+| =, l=       | clear the shell buffer                           |
+| =, ?=       | help menu                                        |
 
 *** Shell
 
@@ -40,8 +48,8 @@
 
 *** Viewport
 
-The viewport buffer opens in Hel Motion state. Press =i= to enter Normal state
-(for selecting and copying text), and =Esc= to return to Motion state.
+The viewport buffer opens in Hel Emacs state. Press =i= to enter Normal state
+(for selecting and copying text), and =Esc= to return to Emacs state.
 
 | Key       | Action                                     |
 |-----------+--------------------------------------------|
