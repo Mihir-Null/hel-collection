@@ -20,11 +20,36 @@
 
 ;;; Config
 
-(setopt ediff-diff-options "-w" ;; turn off whitespace checking
-        ediff-split-window-function 'split-window-horizontally
-        ediff-window-setup-function 'ediff-setup-windows-plain
-        ;; ediff-keep-variants nil
-        )
+(defcustom hel-collection-ediff-defaults
+  '((ediff-split-window-function . split-window-horizontally)
+    (ediff-window-setup-function . ediff-setup-windows-plain))
+  "Values hel-collection presets for Ediff's user options.
+An alist of (OPTION . VALUE).  The values are applied once, when Ediff
+is loaded, and only to the options that still have their standard
+value then — an option you have set yourself is never overwritten.
+The defaults show the two buffers side by side and keep the control
+panel in the same frame, which is what the \"h\" and \"l\" keys expect.
+
+Set this to nil, before Ediff is loaded, to leave Ediff's options alone.
+To make Ediff ignore whitespace, as earlier versions of this file did
+unconditionally, add (ediff-diff-options . \"-w\") or simply set that
+option yourself."
+  :type '(alist :key-type (variable :tag "Option")
+                :value-type (sexp :tag "Value"))
+  :group 'hel-collection)
+
+(defun hel-collection-ediff--apply-defaults ()
+  "Apply `hel-collection-ediff-defaults' to the options left untouched."
+  (pcase-dolist (`(,option . ,value) hel-collection-ediff-defaults)
+    (when (and (boundp option)
+               (get option 'standard-value)
+               (not (get option 'saved-value))
+               (equal (default-value option)
+                      (eval (car (get option 'standard-value)) t)))
+      (funcall (or (get option 'custom-set) #'set-default) option value))))
+
+(with-eval-after-load 'ediff
+  (hel-collection-ediff--apply-defaults))
 
 (hel-set-initial-state 'ediff-mode 'emacs)
 (add-hook 'ediff-keymap-setup-hook 'hel-collection-ediff-setup-keys)
@@ -35,30 +60,41 @@
 (defun hel-collection-ediff-setup-keys ()
   "Setup Ediff keys.
 Run from `ediff-keymap-setup-hook', with `ediff-mode-map' bound to the
-keymap of the session being set up."
-  (hel-keymap-set ediff-mode-map :state 'emacs
-    "d"    'ediff-jump-to-difference
-    "H"    'ediff-toggle-hilit
-    "j"    'ediff-next-difference
-    "k"    'ediff-previous-difference
-    "N"    'ediff-previous-difference
-    "C-d"  'hel-collection-ediff-scroll-down
-    "C-u"  'hel-collection-ediff-scroll-up
-    "C-e"  'hel-collection-ediff-scroll-down-1
-    "C-y"  'hel-collection-ediff-scroll-up-1
-    "g g"  'hel-collection-ediff-first-difference
-    "G"    'hel-collection-ediff-last-difference
-    "C-z"  'ediff-suspend
-    "z l"  'hel-collection-ediff-scroll-right
-    "z h"  'hel-collection-ediff-scroll-left
-    "u a"  'ediff-restore-diff
-    "u b"  'ediff-restore-diff
-    "u c"  'ediff-restore-diff)
-  (unless (or ediff-3way-comparison-job
-              (eq ediff-split-window-function 'split-window-vertically))
-    (hel-keymap-set ediff-mode-map :state 'emacs
-      "l"  'ediff-copy-A-to-B
-      "h"  'ediff-copy-B-to-A))
+keymap of the session being set up.
+
+The keys go through `hel-collection-key-denylist', and
+`hel-collection-setup-hook' is run with the arguments `ediff' and
+\(ediff-mode-map).  Unlike for other packages this happens once per
+Ediff session rather than once per Emacs session, because Ediff builds
+its keymap anew each time."
+  (condition-case-unless-debug err
+      (progn
+        (hel-collection--keymap-set 'ediff-mode-map :state 'emacs
+          "d"    'ediff-jump-to-difference
+          "H"    'ediff-toggle-hilit
+          "j"    'ediff-next-difference
+          "k"    'ediff-previous-difference
+          "N"    'ediff-previous-difference
+          "C-d"  'hel-collection-ediff-scroll-down
+          "C-u"  'hel-collection-ediff-scroll-up
+          "C-e"  'hel-collection-ediff-scroll-down-1
+          "C-y"  'hel-collection-ediff-scroll-up-1
+          "g g"  'hel-collection-ediff-first-difference
+          "G"    'hel-collection-ediff-last-difference
+          "C-z"  'ediff-suspend
+          "z l"  'hel-collection-ediff-scroll-right
+          "z h"  'hel-collection-ediff-scroll-left
+          "u a"  'ediff-restore-diff
+          "u b"  'ediff-restore-diff
+          "u c"  'ediff-restore-diff)
+        (unless (or ediff-3way-comparison-job
+                    (eq ediff-split-window-function 'split-window-vertically))
+          (hel-collection--keymap-set 'ediff-mode-map :state 'emacs
+            "l"  'ediff-copy-A-to-B
+            "h"  'ediff-copy-B-to-A))
+        (run-hook-with-args 'hel-collection-setup-hook
+                            'ediff '(ediff-mode-map)))
+    (error (hel-collection--warn 'ediff 'ediff err)))
   (hel-emacs-state))
 
 ;;; Help message

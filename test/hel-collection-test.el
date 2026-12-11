@@ -350,5 +350,48 @@ SHOW is the value of `git-rebase-show-instructions'."
       (should-not (string-match-p "switch to normal state" result))
       (should-not (string-match-p "p, pick" result)))))
 
+(defvar ediff-mode-map)
+(defvar ediff-diff-options)
+(defvar ediff-split-window-function)
+(defvar ediff-3way-comparison-job)
+(defvar hel-collection-ediff-defaults)
+(declare-function hel-collection-ediff-setup-keys "hel-collection-ediff")
+(declare-function hel-collection-ediff--apply-defaults "hel-collection-ediff")
+
+(ert-deftest hel-collection-test-ediff-respects-user-options ()
+  "The Ediff mode file presets only options the user has not set."
+  (require 'ediff)
+  ;; No more unconditional \"-w\".
+  (should (equal "" ediff-diff-options))
+  (should (eq 'split-window-horizontally ediff-split-window-function))
+  (let ((ediff-split-window-function 'split-window-vertically)) ; standard
+    (let ((hel-collection-ediff-defaults nil))
+      (hel-collection-ediff--apply-defaults)
+      (should (eq 'split-window-vertically ediff-split-window-function)))
+    (hel-collection-ediff--apply-defaults)
+    (should (eq 'split-window-horizontally ediff-split-window-function)))
+  (let ((ediff-split-window-function 'my-split)) ; set by the user
+    (hel-collection-ediff--apply-defaults)
+    (should (eq 'my-split ediff-split-window-function))))
+
+(ert-deftest hel-collection-test-ediff-keys ()
+  "Ediff session keys honour the denylist and run the setup hook."
+  (require 'ediff)
+  (with-temp-buffer
+    (let* ((ediff-mode-map (make-sparse-keymap))
+           (ediff-3way-comparison-job nil)
+           (hel-collection-key-denylist '("d"))
+           (seen nil)
+           (hel-collection-setup-hook
+            (list (lambda (feature keymaps &rest _)
+                    (push (list feature keymaps) seen)))))
+      (hel-collection-ediff-setup-keys)
+      (let ((map (hel-get-nested-hel-keymap ediff-mode-map 'emacs)))
+        (should (eq 'ediff-next-difference (keymap-lookup map "j")))
+        (should (eq 'ediff-copy-A-to-B (keymap-lookup map "l")))
+        (should-not (keymap-lookup map "d"))
+        (should (commandp (keymap-lookup map "C-d"))))
+      (should (equal seen '((ediff (ediff-mode-map))))))))
+
 (provide 'hel-collection-test)
 ;;; hel-collection-test.el ends here
