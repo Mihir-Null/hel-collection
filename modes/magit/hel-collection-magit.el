@@ -16,6 +16,7 @@
       (:bind
         "C-<return>" 'magit-visit-thing
         "M-<return>" 'magit-visit-thing
+        "M-RET"      'magit-visit-thing ; what a terminal sends
         "RET"     'magit-visit-thing
         "M-TAB"   'magit-dired-jump
         "M-<tab>" 'magit-section-cycle-diffs
@@ -135,6 +136,7 @@
       (:bind
         "C-<return>" 'magit-diff-visit-worktree-file
         "M-<return>" 'magit-diff-visit-worktree-file
+        "M-RET"      'magit-diff-visit-worktree-file
         ", t"  'magit-diff-trace-definition
         ", e"  'magit-diff-edit-hunk-commit))
 
