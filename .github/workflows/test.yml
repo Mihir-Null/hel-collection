@@ -1,0 +1,70 @@
+# Byte-compile hel-collection and run its smoke tests
+# (test/hel-collection-test.el).
+#
+# Locally the same two scripts are used, see the README:
+#   HEL=<hel checkout> HEL_DEPS=<dir with the packages> test/compile.sh
+#   HEL=<hel checkout> HEL_DEPS=<same dir> test/run.sh
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # The Hel the tests run against.  Point it to a fork (OWNER/hel) and a
+  # branch to test against unreleased Hel changes; an empty HEL_REF means
+  # the default branch of the repository.  The repository must be public
+  # (or the checkout step below needs a token).
+  HEL_REPOSITORY: helheim-emacs/hel
+  HEL_REF: ''
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 29.1 is the minimum in Package-Requires (hel-collection.el).
+        # The tests were written and run on Emacs 31 only, so a failure on
+        # 29.1 may be an assumption of a test rather than a bug.  Add
+        # "snapshot" to follow Emacs master.
+        emacs-version: ['29.1', '30.1']
+    env:
+      HEL: ${{ github.workspace }}/.hel
+      HEL_DEPS: ${{ github.workspace }}/.deps
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out Hel
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.HEL_REPOSITORY }}
+          ref: ${{ env.HEL_REF }}
+          path: .hel
+
+      - uses: purcell/setup-emacs@master
+        with:
+          version: ${{ matrix.emacs-version }}
+
+      # Only the dependencies of Hel, as plain clones of their default
+      # branches.  The target packages (Magit, Embark, ...) are not
+      # installed: the mode files of the built-in packages are fully
+      # checked, the others are only loaded.  To check more of them, clone
+      # the package (and its dependencies) into $HEL_DEPS as well.
+      - name: Fetch dependencies
+        run: |
+          mkdir -p "$HEL_DEPS"
+          git clone --depth 1 https://github.com/magnars/dash.el "$HEL_DEPS/dash"
+          git clone --depth 1 https://github.com/joddie/pcre2el "$HEL_DEPS/pcre2el"
+          git clone --depth 1 https://github.com/abo-abo/avy "$HEL_DEPS/avy"
+          git clone --depth 1 https://github.com/jdtsmith/ultra-scroll "$HEL_DEPS/ultra-scroll"
+
+      # Compiles a temporary copy, so the tests below run the sources.
+      # Warnings are printed but do not fail the job: functions of the
+      # packages that are not installed here are reported as unknown.
+      - name: Byte-compile
+        run: test/compile.sh
+
+      - name: Test
+        run: test/run.sh
