@@ -36,8 +36,24 @@ want your bindings survive the mode file reloading.
 
 Each function is called with (FEATURE KEYMAPS &rest _).
 KEYMAPS is the list of keymap symbols the form touched.
-The `&rest _' is required for forward compatibility."
+The `&rest _' is required for forward compatibility.
+
+An error in one of the functions is reported as a warning and does not
+stop the feature from loading.  Set `debug-on-error' to get a backtrace."
   :type 'hook)
+
+(defcustom hel-collection-disabled-modes nil
+  "Modes `hel-collection-init' must skip.
+A list of mode names as returned by `hel-collection-modes', i.e. the
+names of the directories under `modes', for example:
+
+    (setopt hel-collection-disabled-modes \='(isearch ediff))
+
+The option is read when `hel-collection-init' runs, so set it before
+that call.  It filters both the default list of every shipped mode and
+an explicit MODES argument.  Changing it later does not undo the
+bindings of a mode that has already been set up."
+  :type '(repeat (symbol :tag "Mode")))
 
 (defun hel-collection--locate-base-dir (file)
   "Return the directory holding hel-collection's `modes' directory.
@@ -59,8 +75,21 @@ than through `load-path', to not overpopulate it.")
 ;;; Filters
 
 (defcustom hel-collection-key-denylist nil
-  "Keys hel-collection must not touch."
-  :type '(repeat string))
+  "Keys hel-collection must not touch.
+A list of key descriptions in the format `key-valid-p' accepts, for
+example (\"SPC\" \"C-c\").  A denied key is neither bound nor unbound, in
+any keymap and any Hel state, and denying a prefix key such as \",\"
+denies every key sequence under it.
+
+The list is consulted at the moment a key is bound, that is when the
+target package loads.  Set it before `hel-collection-init' is called
+and before the packages are loaded; changing it later has no effect on
+bindings that have already been made.
+
+Not covered: keys inside the nested keymaps a mode file binds as
+a whole (for example the keys under a local leader \",\" — deny \",\"
+itself instead), and the keys of Transient menus."
+  :type '(repeat key))
 
 (defun hel-collection--keys-conflict-p (key1 key2)
   "Return non-nil if key sequences KEY1 and KEY2 conflict.
@@ -83,25 +112,83 @@ a prefix key suppresses everything under it."
 (defvar hel-collection--pristine (make-hash-table :test 'eq)
   "KEYMAP-SYMBOL -> KEYMAP-COPY of the keymap as it was before we touched it.")
 
+(defvar hel-collection-restore-protected-keymaps
+  '(global-map help-map search-map)
+  "Keymaps `hel-collection-restore' must not reset wholesale.
+These keymaps are shared by all of Emacs and hold the user's own
+bindings.  Restoring them from a snapshot would drop every key bound
+after hel-collection was set up, so for them only hel-collection's own
+edits are undone, one key at a time.")
+
+(defvar hel-collection--edits nil
+  "Log of hel-collection's edits to the protected keymaps, newest first.
+Each element is (KEYMAP-SYMBOL STATE KEY OLD-DEFINITION).
+See `hel-collection-restore-protected-keymaps'.")
+
 (defun hel-collection--snapshot (keymap-symbol)
   "Record the pristine state of KEYMAP-SYMBOL, once."
   (unless (gethash keymap-symbol hel-collection--pristine)
     (puthash keymap-symbol (copy-keymap (symbol-value keymap-symbol))
              hel-collection--pristine)))
 
+(defun hel-collection--log-edits (keymap-symbol states keys)
+  "Remember the current definitions of KEYS in KEYMAP-SYMBOL.
+STATES is a list of Hel states, or (nil) for the keymap itself.  KEYS is
+a list of key descriptions that are about to be rebound."
+  (let ((keymap (symbol-value keymap-symbol)))
+    (dolist (state states)
+      (let ((map (if state
+                     (hel-get-nested-hel-keymap keymap state t)
+                   keymap)))
+        (dolist (key keys)
+          (let ((old (and map (keymap-lookup map key))))
+            (push (list keymap-symbol state key
+                        ;; A number means KEY is longer than a bound prefix.
+                        (if (numberp old) nil old))
+                  hel-collection--edits)))))))
+
+(defun hel-collection--undo-edits (keymap-symbol)
+  "Undo the logged edits to KEYMAP-SYMBOL, newest first."
+  (let ((keymap (symbol-value keymap-symbol)))
+    (pcase-dolist (`(,symbol ,state ,key ,old) hel-collection--edits)
+      (when (eq symbol keymap-symbol)
+        (if state
+            (hel-keymap-set keymap :state state key old)
+          (hel-keymap-set keymap key old))))
+    (setq hel-collection--edits
+          (--remove (eq (car it) keymap-symbol) hel-collection--edits))))
+
 (defun hel-collection--restore (keymap-symbol)
-  "Restore KEYMAP-SYMBOL to its pristine state, in place."
-  (when-let* ((pristine (gethash keymap-symbol hel-collection--pristine)))
-    ;; Use `setcdr' instead of `setq' to keep the original object rather
-    ;; then allocate the new one.
-    (setcdr (symbol-value keymap-symbol)
-            (cdr (copy-keymap pristine)))))
+  "Restore KEYMAP-SYMBOL to its pristine state, in place.
+For the keymaps in `hel-collection-restore-protected-keymaps' only undo
+hel-collection's own edits."
+  (cond
+   ((not (boundp keymap-symbol)))
+   ((memq keymap-symbol hel-collection-restore-protected-keymaps)
+    (hel-collection--undo-edits keymap-symbol))
+   (t
+    (when-let* ((pristine (gethash keymap-symbol hel-collection--pristine)))
+      ;; Use `setcdr' instead of `setq' to keep the original object rather
+      ;; then allocate the new one.
+      (setcdr (symbol-value keymap-symbol)
+              (cdr (copy-keymap pristine)))))))
 
 ;;;###autoload
 (defun hel-collection-restore (&optional keymap-symbol)
   "Undo hel-collection's changes, restoring keymaps to their pristine state.
 With no argument, restore every keymap hel-collection has snapshotted.
-With a prefix argument, prompt for a single KEYMAP-SYMBOL to restore."
+With a prefix argument, prompt for a single KEYMAP-SYMBOL to restore.
+
+This is a development tool.  A keymap is reset to the copy taken just
+before hel-collection first touched it, so EVERY binding made in it
+since then is dropped — not only hel-collection's, but also the ones
+you, your configuration or other packages added.  The exception are the
+keymaps in `hel-collection-restore-protected-keymaps' (`global-map',
+`help-map', `search-map'): there only the keys hel-collection itself
+changed are put back.
+
+To have your own bindings survive a restore followed by a reload, make
+them in `hel-collection-setup-hook'."
   (interactive
    (list (when current-prefix-arg
            (let (symbols)
@@ -133,7 +220,43 @@ are the same as for `hel-keymap-set'.
                                (hel-collection--key-allowed-p key)))
                     (-flatten-n 1)))
     (when keys
+      (when (memq keymap-symbol hel-collection-restore-protected-keymaps)
+        (hel-collection--log-edits keymap-symbol
+                                   (or (ensure-list (plist-get kwargs :state))
+                                       '(nil))
+                                   (-map #'car (-partition 2 keys))))
       (apply #'hel-keymap-set keymap (append kwargs keys)))))
+
+;;; Error isolation
+
+(defun hel-collection--current-mode ()
+  "Return the name of the mode file being loaded, or nil."
+  (when-let* ((file load-file-name)
+              (base (file-name-base file))
+              ((string-prefix-p "hel-collection-" base)))
+    (intern (string-remove-prefix "hel-collection-" base))))
+
+(defun hel-collection--warn (mode feature err)
+  "Warn that setting up FEATURE on behalf of MODE failed with ERR."
+  (display-warning
+   'hel-collection
+   (format "Mode `%s': error while setting up `%s': %s
+Its remaining key bindings were skipped.  Set `debug-on-error' for a backtrace,
+or add `%s' to `hel-collection-disabled-modes'."
+           (or mode feature) feature (error-message-string err)
+           (or mode feature))
+   :error))
+
+(defun hel-collection--eval-after-load (feature function)
+  "Call FUNCTION once FEATURE is loaded, turning errors into warnings.
+An error in an `eval-after-load' form would otherwise propagate into the
+`require' that loaded FEATURE and abort the loading of the user's
+configuration."
+  (let ((mode (hel-collection--current-mode)))
+    (with-eval-after-load feature
+      (condition-case-unless-debug err
+          (funcall function)
+        (error (hel-collection--warn mode feature err))))))
 
 ;;; The expander
 
@@ -173,7 +296,8 @@ Bound only during macro expansion.")
         ;; Returned unexpanded on purpose: `macroexpand-all' keeps walking
         ;; its own output, so the body is expanded for us.  Only a keyword
         ;; that establishes context has to expand its body itself.
-        `(with-eval-after-load ',hel-collection--feature ,@body)))
+        `(hel-collection--eval-after-load ',hel-collection--feature
+                                          (lambda () ,@body))))
 
 (setf (alist-get :keymap hel-collection-macros)
       (lambda (keymap &rest body)
@@ -229,7 +353,9 @@ passed through untouched.
 The keywords:
 
   (:after-load BODY...)
-      Evaluate BODY once FEATURE has been loaded.
+      Evaluate BODY once FEATURE has been loaded.  An error in BODY is
+      shown as a warning instead of being signaled, so that it cannot
+      break the loading of FEATURE.
 
   (:keymap KEYMAP BODY...)
       KEYMAP is an unquoted keymap symbol, or an unquoted list of them.
@@ -257,9 +383,11 @@ The keywords:
     `(progn
        (hel-collection--record-keymaps ',maps)
        ,@(macroexp-unprogn expansion)
-       (with-eval-after-load ',feature
-         (run-hook-with-args 'hel-collection-setup-hook
-                             ',feature ',maps)))))
+       (hel-collection--eval-after-load
+        ',feature
+        (lambda ()
+          (run-hook-with-args 'hel-collection-setup-hook
+                              ',feature ',maps))))))
 
 (put :after-load    'lisp-indent-function 0)
 (put :keymap        'lisp-indent-function 1)
@@ -292,17 +420,31 @@ Signal an error if it could not be located."
 
 (defun hel-collection--load-mode-file (mode)
   "Load MODE's mode file.
-This only registers `with-eval-after-load' forms; nothing is bound yet."
+This only registers `with-eval-after-load' forms; nothing is bound yet,
+unless the target package is already loaded."
   (let ((file (hel-collection--mode-file mode)))
     (if (file-exists-p file)
         (load (file-name-sans-extension file) nil t)
-      (error "hel-collection: no mode file for `%s'" mode))))
+      (error "No mode file for `%s'" mode))))
 
 ;;;###autoload
 (cl-defun hel-collection-init (&optional (modes (hel-collection-modes)))
   "Enable Hel bindings for MODES, defaulting to every shipped mode file.
-MODES is a mode symbol or a list of them."
-  (-each (ensure-list modes) #'hel-collection--load-mode-file))
+MODES is a mode symbol or a list of them.  Modes listed in
+`hel-collection-disabled-modes' are skipped.
+
+A mode file that fails to load is reported as a warning naming the
+mode; the remaining modes are still set up."
+  (dolist (mode (-difference (ensure-list modes)
+                             hel-collection-disabled-modes))
+    (condition-case-unless-debug err
+        (hel-collection--load-mode-file mode)
+      (error
+       (display-warning
+        'hel-collection
+        (format "Mode `%s' could not be loaded: %s"
+                mode (error-message-string err))
+        :error)))))
 
 ;;; Development reload
 
@@ -332,16 +474,30 @@ land on the same entry."
 Restore the original versions of all keymaps modified by FILE from their
 snapshots, then reapply all keybinding changes. This also removes any
 keybindings that were deleted from the source file but are still present
-in the active keymaps.
+in the active keymaps.  Other mode files that bind keys in the same
+keymaps are reloaded as well, so their bindings are not lost.
 
 This function is intended for development, so you do not need to restart
-Emacs after editing keybindings."
+Emacs after editing keybindings.  Like `hel-collection-restore', it
+drops every binding made in those keymaps by anything other than
+hel-collection (see there); bindings made in `hel-collection-setup-hook'
+are reapplied."
   (interactive (list buffer-file-name))
-  (let* ((file (or file buffer-file-name
-                   (error "hel-collection: no file to reload")))
-         (maps (gethash (file-truename file) hel-collection--file-keymaps)))
+  (let* ((file (file-truename
+                (or file buffer-file-name
+                    (error "hel-collection: no file to reload"))))
+         (maps (gethash file hel-collection--file-keymaps))
+         (files (list file)))
+    ;; Mode files sharing a keymap with FILE (e.g. `help-map') lose their
+    ;; bindings in the restore as well.  Reload them too, in the order
+    ;; `hel-collection-init' loads them.
+    (maphash (lambda (other other-maps)
+               (when (and (-intersection maps other-maps)
+                          (file-exists-p other))
+                 (cl-pushnew other files :test #'equal)))
+             hel-collection--file-keymaps)
     (-each maps #'hel-collection--restore)
-    (load-file file)))
+    (-each (sort files #'string<) #'load-file)))
 
 ;;; .
 (provide 'hel-collection)
