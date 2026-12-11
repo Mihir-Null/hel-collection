@@ -254,7 +254,7 @@
         ;; `m' and `u' are used for selecting and unselecting in Dired like buffers.
         "m"   'hel-collection-embark-select
         "u"   'hel-collection-embark-select
-        "y"   'embark-copy-as-kill))))
+        "y"   'hel-collection-embark-collect-copy))))
 
 (hel-collection-setup embark-consult
   (:after-load
@@ -285,6 +285,7 @@
 ;;; Commands
 
 (declare-function embark-select "embark")
+(declare-function embark-target-collect-candidate "embark")
 (declare-function org-table-insert-row "org-table")
 (declare-function org-table-insert-hline "org-table")
 
@@ -296,6 +297,18 @@ the first target at point."
   (interactive)
   (embark-select)
   (forward-line))
+
+;; `embark-copy-as-kill' is an Embark action, not a command: it works in
+;; the action keymaps only.
+(defun hel-collection-embark-collect-copy ()
+  "Copy the candidate at point in an Embark Collect buffer to the kill ring."
+  (declare (modes embark-collect-mode))
+  (interactive)
+  (pcase (embark-target-collect-candidate)
+    (`(,_type ,candidate . ,_)
+     (kill-new (substring-no-properties candidate))
+     (message "Copied: %s" candidate))
+    (_ (user-error "No candidate at point"))))
 
 (defun hel-collection-embark-org-table-insert-row-above ()
   "Insert a new row above the current one."
