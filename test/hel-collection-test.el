@@ -1,0 +1,314 @@
+;;; hel-collection-test.el --- Smoke tests for hel-collection -*- lexical-binding: t -*-
+;;; Commentary:
+;;
+;; Run with test/run.sh.
+;;
+;; The tests load every mode file whose target package is available and
+;; check that each key hel-collection bound ends up on something Emacs
+;; can run: a command, a keymap or a keyboard macro.  That catches keys
+;; bound to commands a package has renamed or removed, and to functions
+;; that are not interactive.
+;;
+;;; Code:
+
+(require 'ert)
+(require 'cl-lib)
+(require 'dash)
+(require 'hel)
+(require 'hel-collection)
+
+;;; Environment
+
+(defvar hel-collection-test-deps (getenv "HEL_DEPS")
+  "Elpaca builds directory the target packages are taken from.")
+
+(defun hel-collection-test--load-autoloads ()
+  "Load the autoloads of every package in `hel-collection-test-deps'.
+Commands that mode files bind are often autoloaded from a library other
+than the one named by the feature."
+  (when (and hel-collection-test-deps
+             (file-directory-p hel-collection-test-deps))
+    (dolist (file (file-expand-wildcards
+                   (expand-file-name "*/*-autoloads.el"
+                                     hel-collection-test-deps)))
+      (unless (member (file-name-base file)
+                      '("hel-autoloads" "hel-collection-autoloads"))
+        (ignore-errors (load file nil t))))))
+
+(hel-collection-test--load-autoloads)
+
+;;; Helpers
+
+(defun hel-collection-test--features (mode)
+  "Return the features named by the `hel-collection-setup' forms of MODE."
+  (with-temp-buffer
+    (insert-file-contents (hel-collection--mode-file mode))
+    (let (features)
+      (while (re-search-forward "^(hel-collection-setup +\\([^ \n)]+\\)" nil t)
+        (push (intern (match-string 1)) features))
+      (nreverse features))))
+
+(defun hel-collection-test--keymaps (mode)
+  "Return the keymap symbols MODE's mode file names."
+  (gethash (file-truename (hel-collection--mode-file mode))
+           hel-collection--file-keymaps))
+
+(defun hel-collection-test--flatten (keymap)
+  "Return an alist (KEY-DESCRIPTION . DEFINITION) of all keys in KEYMAP.
+Prefix keys are descended into; parent keymaps are not."
+  (let (result (seen (list keymap)))
+    (cl-labels
+        ((walk (map prefix)
+           (map-keymap-internal
+            (lambda (event def)
+              (let ((key (vconcat prefix (vector event))))
+                ;; A definition may be wrapped as (STRING . DEFN).
+                (while (and (consp def) (stringp (car def)))
+                  (setq def (cdr def)))
+                (cond ((and (keymapp def) (not (symbolp def)))
+                       (unless (memq def seen)
+                         (push def seen)
+                         (walk def key)))
+                      (t (push (cons (key-description key) def) result)))))
+            map)))
+      (walk keymap []))
+    result))
+
+;; Some commands cannot be made `fboundp' in a batch session: a library
+;; may refuse to load without its external helper (pdf-tools), or define
+;; the command lazily (`agent-shell-clear-buffer').  For those, a
+;; definition in the package's source is accepted instead.
+(defun hel-collection-test--defined-in-source-p (symbol)
+  "Return non-nil if a library on `load-path' defines SYMBOL.
+Only libraries whose name is a prefix of SYMBOL's name are searched."
+  (let ((name (symbol-name symbol))
+        (re (format "^ *(\\(?:cl-\\)?def[a-z-]+\\*? +#?'?%s[ \n)]"
+                    (regexp-quote (symbol-name symbol)))))
+    (cl-loop for i from (length name) downto 3
+             for library = (and (or (= i (length name))
+                                    (eq (aref name i) ?-))
+                                (locate-library
+                                 (concat (substring name 0 i) ".el")))
+             thereis (and library
+                          (with-temp-buffer
+                            (insert-file-contents library)
+                            (re-search-forward re nil t))))))
+
+(defun hel-collection-test--runnable-p (def keymap-symbol)
+  "Return non-nil if DEF is a valid key definition.
+KEYMAP-SYMBOL names the keymap it was found in."
+  (or (null def)
+      (commandp def)
+      (keymapp def)
+      (stringp def) (vectorp def)     ; keyboard macro
+      (eq (car-safe def) 'menu-item)
+      (and (symbolp def) (not (fboundp def))
+           (hel-collection-test--defined-in-source-p def))
+      (and (symbolp def) (fboundp def)
+           (or (autoloadp (symbol-function def))
+               ;; Embark action maps hold plain functions on purpose:
+               ;; Embark calls them with the target.  The Collect buffer's
+               ;; map is an ordinary mode map.
+               (and (string-match-p "\\`embark-.*-map\\'"
+                                    (symbol-name keymap-symbol))
+                    (not (eq keymap-symbol 'embark-collect-mode-map)))))))
+
+(defun hel-collection-test--bad-bindings (keymap-symbol)
+  "Return the keys hel-collection bound in KEYMAP-SYMBOL to non-commands.
+Only bindings that differ from the pristine snapshot are checked, so the
+package's own bindings do not count."
+  (let ((pristine (-some-> (gethash keymap-symbol hel-collection--pristine)
+                    (hel-collection-test--flatten))))
+    (->> (hel-collection-test--flatten (symbol-value keymap-symbol))
+         (-remove (-lambda ((key . def))
+                    (or (equal def (cdr (assoc key pristine)))
+                        (hel-collection-test--runnable-p def keymap-symbol))))
+         (-map (-lambda ((key . def))
+                 (list keymap-symbol key def))))))
+
+(defvar hel-collection-test-warnings nil
+  "Warnings `display-warning' received while the mode files were applied.")
+
+(defun hel-collection-test--load-all ()
+  "Load every mode file, then every target package that is available.
+Return the list of features that could not be loaded."
+  (let (missing)
+    (cl-letf (((symbol-function 'display-warning)
+               (lambda (type message &rest _)
+                 (when (eq type 'hel-collection)
+                   (push message hel-collection-test-warnings)))))
+      (hel-collection-init)
+      (dolist (mode (hel-collection-modes))
+        (dolist (feature (hel-collection-test--features mode))
+          (unless (or (featurep feature)
+                      (ignore-errors (require feature nil t)))
+            (cl-pushnew feature missing)))))
+    (nreverse missing)))
+
+(defvar hel-collection-test-missing (hel-collection-test--load-all)
+  "Features the mode files target that are not installed here.")
+
+;;; Tests
+
+(ert-deftest hel-collection-test-mode-files-load ()
+  "Every shipped mode has a mode file, and at least the built-ins apply."
+  (should (memq 'magit (hel-collection-modes)))
+  (dolist (mode (hel-collection-modes))
+    (should (file-exists-p (hel-collection--mode-file mode))))
+  (message "hel-collection-test: target features not available: %s"
+           (or hel-collection-test-missing "none"))
+  ;; Built-in targets can never be missing.
+  (dolist (feature '(outline diff-mode replace grep help info))
+    (should-not (memq feature hel-collection-test-missing))))
+
+(ert-deftest hel-collection-test-no-warnings ()
+  "Applying the mode files raises no hel-collection warning."
+  (should-not hel-collection-test-warnings))
+
+(ert-deftest hel-collection-test-bindings-are-commands ()
+  "Every key the mode files bind resolves to a command or a keymap."
+  (let (bad checked)
+    (dolist (mode (hel-collection-modes))
+      (dolist (map (hel-collection-test--keymaps mode))
+        (when (and (boundp map) (keymapp (symbol-value map))
+                   (gethash map hel-collection--pristine))
+          (cl-incf (alist-get mode checked 0))
+          (setq bad (-union bad (hel-collection-test--bad-bindings map))))))
+    (message "hel-collection-test: checked keymaps of %d modes" (length checked))
+    (should (< 10 (length checked)))
+    (should-not bad)))
+
+;;;; Core
+
+(defmacro hel-collection-test--with-warnings (var &rest body)
+  "Run BODY with hel-collection warnings collected in the list VAR.
+`debug-on-error' is off, as in a normal session: ERT turns it on, and
+then errors are signaled instead of being reported as warnings."
+  (declare (indent 1))
+  `(let ((debug-on-error nil) ,var)
+     (cl-letf (((symbol-function 'display-warning)
+                (lambda (type message &rest _)
+                  (when (eq type 'hel-collection)
+                    (push message ,var)))))
+       ,@body)))
+
+(ert-deftest hel-collection-test-disabled-modes ()
+  "`hel-collection-disabled-modes' filters default and explicit modes."
+  (let (loaded)
+    (cl-letf (((symbol-function 'hel-collection--load-mode-file)
+               (lambda (mode) (push mode loaded))))
+      (let ((hel-collection-disabled-modes '(isearch ediff)))
+        (hel-collection-init)
+        (should (memq 'magit loaded))
+        (should-not (memq 'isearch loaded))
+        (should-not (memq 'ediff loaded))
+        (setq loaded nil)
+        (hel-collection-init '(grep isearch))
+        (should (equal loaded '(grep)))
+        (setq loaded nil)
+        (hel-collection-init 'ediff)
+        (should-not loaded))
+      (let ((hel-collection-disabled-modes nil))
+        (hel-collection-init 'ediff)
+        (should (equal loaded '(ediff)))))))
+
+(ert-deftest hel-collection-test-init-survives-broken-mode ()
+  "A mode that fails to load is reported and the others still load."
+  (let (loaded)
+    (hel-collection-test--with-warnings warnings
+      (cl-letf (((symbol-function 'hel-collection--load-mode-file)
+                 (lambda (mode)
+                   (if (eq mode 'broken)
+                       (error "Boom")
+                     (push mode loaded)))))
+        (hel-collection-init '(broken grep)))
+      (should (equal loaded '(grep)))
+      (should (= 1 (length warnings)))
+      (should (string-match-p "broken" (car warnings)))
+      (should (string-match-p "Boom" (car warnings))))))
+
+(defvar hel-collection-test-map (make-sparse-keymap))
+
+(ert-deftest hel-collection-test-after-load-error-is-a-warning ()
+  "An error in an `:after-load' body does not escape into the load."
+  (hel-collection-test--with-warnings warnings
+    (let ((hel-collection-test-map (make-sparse-keymap)))
+      (eval '(hel-collection-setup emacs
+               (:after-load
+                 (:keymap hel-collection-test-map
+                   (:bind "a" 'ignore))
+                 ;; Unbound keymap: `hel-collection--keymap-set' signals.
+                 (:keymap hel-collection-test-no-such-map
+                   (:bind "b" 'ignore))))
+            t)
+      (should (eq 'ignore (keymap-lookup hel-collection-test-map "a")))
+      (should (= 1 (length warnings)))
+      (should (string-match-p "hel-collection-test-no-such-map"
+                              (car warnings))))))
+
+(ert-deftest hel-collection-test-setup-hook-error-is-a-warning ()
+  "A broken `hel-collection-setup-hook' function does not break a load."
+  (hel-collection-test--with-warnings warnings
+    (let ((hel-collection-setup-hook (list (lambda (&rest _) (error "Hook")))))
+      (eval '(hel-collection-setup emacs) t)
+      (should (= 1 (length warnings)))
+      (should (string-match-p "Hook" (car warnings))))))
+
+(ert-deftest hel-collection-test-key-denylist ()
+  "Denied keys, and the keys under a denied prefix, are left alone."
+  (let ((hel-collection-test-map (define-keymap "x" 'forward-char))
+        (hel-collection-key-denylist '("x" ",")))
+    (hel-collection--keymap-set 'hel-collection-test-map
+      "x" 'ignore
+      ", a" 'ignore
+      "y" 'ignore)
+    (should (eq 'forward-char (keymap-lookup hel-collection-test-map "x")))
+    (should-not (keymap-lookup hel-collection-test-map ","))
+    (should (eq 'ignore (keymap-lookup hel-collection-test-map "y")))))
+
+(ert-deftest hel-collection-test-restore-keeps-foreign-global-bindings ()
+  "Restoring a protected keymap undoes only hel-collection's own edits."
+  (should (memq 'global-map hel-collection-restore-protected-keymaps))
+  ;; The isearch mode file has unbound these.
+  (should-not (keymap-lookup global-map "C-s"))
+  (should-not (keymap-lookup search-map "M-."))
+  (keymap-set global-map "<f5> <f5>" #'ignore)
+  (unwind-protect
+      (progn
+        (hel-collection-restore 'global-map)
+        (hel-collection-restore 'search-map)
+        (should (eq 'ignore (keymap-lookup global-map "<f5> <f5>")))
+        (should (eq 'isearch-forward (keymap-lookup global-map "C-s")))
+        (should (eq 'isearch-forward-thing-at-point
+                    (keymap-lookup search-map "M-.")))
+        (should (eq 'eww-search-words (keymap-lookup search-map "M-w"))))
+    (keymap-unset global-map "<f5>" t)
+    ;; Reapply, for the tests that run after this one.
+    (hel-collection-reload-file (hel-collection--mode-file 'isearch)))
+  (should-not (keymap-lookup global-map "C-s"))
+  (should-not (keymap-lookup search-map "M-.")))
+
+(ert-deftest hel-collection-test-reload-keeps-other-files-bindings ()
+  "Reloading a mode file reapplies the files that share its keymaps."
+  ;; help-map is edited by both the help and the isearch mode files.
+  (should-not (keymap-lookup help-map "C-s"))
+  (hel-collection-reload-file (hel-collection--mode-file 'help))
+  (should-not (keymap-lookup help-map "C-s"))
+  (should (eq 'describe-face (keymap-lookup help-map "F"))))
+
+;;;; Mode files
+
+(ert-deftest hel-collection-test-terminal-keys ()
+  "Keys bound as function keys are also reachable in a terminal."
+  (dolist (map '(outline-mode-map outline-minor-mode-map))
+    (let ((normal (hel-get-nested-hel-keymap (symbol-value map) 'normal)))
+      (should (eq 'outline-cycle (keymap-lookup normal "z TAB")))
+      (should (eq 'outline-cycle (keymap-lookup normal "z <tab>")))
+      (should (eq 'outline-insert-heading (keymap-lookup normal "z RET")))))
+  (dolist (map '(hel-agent-shell-local-leader-map
+                 hel-agent-shell-viewport-view-local-leader-map))
+    (should (commandp (keymap-lookup (symbol-value map) "TAB")))
+    (should (commandp (keymap-lookup (symbol-value map) "<tab>")))))
+
+(provide 'hel-collection-test)
+;;; hel-collection-test.el ends here
