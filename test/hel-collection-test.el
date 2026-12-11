@@ -94,6 +94,15 @@ Only libraries whose name is a prefix of SYMBOL's name are searched."
                             (insert-file-contents library)
                             (re-search-forward re nil t))))))
 
+(defun hel-collection-test--package-installed-p (symbol)
+  "Return non-nil if a library that could define SYMBOL is on `load-path'.
+That is a library whose name is a prefix of SYMBOL's name."
+  (let ((name (symbol-name symbol)))
+    (cl-loop for i from (length name) downto 3
+             thereis (and (or (= i (length name))
+                              (eq (aref name i) ?-))
+                          (locate-library (substring name 0 i))))))
+
 (defun hel-collection-test--runnable-p (def keymap-symbol)
   "Return non-nil if DEF is a valid key definition.
 KEYMAP-SYMBOL names the keymap it was found in."
@@ -101,9 +110,17 @@ KEYMAP-SYMBOL names the keymap it was found in."
       (commandp def)
       (keymapp def)
       (stringp def) (vectorp def)     ; keyboard macro
-      ;; (menu-item NAME COMMAND . PROPERTIES): check the command.
+      ;; (menu-item NAME COMMAND . PROPERTIES): check the command.  When
+      ;; its package is not installed (`hel-collection-command-or'), check
+      ;; what the :filter makes the key run instead.
       (and (eq (car-safe def) 'menu-item)
-           (hel-collection-test--runnable-p (nth 2 def) keymap-symbol))
+           (let ((command (nth 2 def))
+                 (filter (plist-get (nthcdr 3 def) :filter)))
+             (or (hel-collection-test--runnable-p command keymap-symbol)
+                 (and filter (symbolp command) (not (fboundp command))
+                      (not (hel-collection-test--package-installed-p command))
+                      (hel-collection-test--runnable-p
+                       (funcall filter command) keymap-symbol)))))
       (and (symbolp def) (not (fboundp def))
            (hel-collection-test--defined-in-source-p def))
       (and (symbolp def) (fboundp def)
@@ -309,8 +326,12 @@ then errors are signaled instead of being reported as warnings."
       (should (eq 'outline-insert-heading (keymap-lookup normal "z RET")))))
   (dolist (map '(hel-agent-shell-local-leader-map
                  hel-agent-shell-viewport-view-local-leader-map))
-    (should (commandp (keymap-lookup (symbol-value map) "TAB")))
-    (should (commandp (keymap-lookup (symbol-value map) "<tab>")))))
+    (let ((tab (keymap-lookup (symbol-value map) "TAB")))
+      (should tab)
+      (should (eq tab (keymap-lookup (symbol-value map) "<tab>")))
+      ;; Without agent-shell its commands are not defined.
+      (unless (memq 'agent-shell hel-collection-test-missing)
+        (should (commandp tab))))))
 
 (defvar git-rebase-comment-re)
 (defvar git-rebase-show-instructions)
