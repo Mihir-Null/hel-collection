@@ -266,12 +266,41 @@ then errors are signaled instead of being reported as warnings."
                               (car warnings))))))
 
 (ert-deftest hel-collection-test-setup-hook-error-is-a-warning ()
-  "A broken `hel-collection-setup-hook' function does not break a load."
+  "A broken `hel-collection-setup-hook' function does not break a load.
+The warning blames the hook function, not the mode, and the functions
+after the broken one still run."
   (hel-collection-test--with-warnings warnings
-    (let ((hel-collection-setup-hook (list (lambda (&rest _) (error "Hook")))))
+    (let* ((seen nil)
+           (hel-collection-setup-hook
+            (list (lambda (&rest _) (error "Hook"))
+                  (lambda (feature maps) (push (list feature maps) seen)))))
       (eval '(hel-collection-setup emacs) t)
+      (should (equal seen '((emacs nil))))
       (should (= 1 (length warnings)))
-      (should (string-match-p "Hook" (car warnings))))))
+      (should (string-match-p "Hook" (car warnings)))
+      (should (string-match-p "hel-collection-setup-hook" (car warnings)))
+      (should-not (string-match-p "were skipped\\|disabled-modes"
+                                  (car warnings))))))
+
+(ert-deftest hel-collection-test-ediff-setup-hook-error ()
+  "A broken setup hook function leaves the Ediff session keys in place."
+  (require 'ediff)
+  (hel-collection-test--with-warnings warnings
+    (with-temp-buffer
+      (let* ((ediff-mode-map (make-sparse-keymap))
+             (ediff-3way-comparison-job nil)
+             (seen nil)
+             (hel-collection-setup-hook
+              (list (lambda (&rest _) (error "Hook"))
+                    (lambda (feature _maps) (push feature seen)))))
+        (hel-collection-ediff-setup-keys)
+        (should (eq 'ediff-next-difference
+                    (keymap-lookup
+                     (hel-get-nested-hel-keymap ediff-mode-map 'emacs) "j")))
+        (should (equal seen '(ediff)))
+        (should (= 1 (length warnings)))
+        (should (string-match-p "hel-collection-setup-hook" (car warnings)))
+        (should-not (string-match-p "were skipped" (car warnings)))))))
 
 (ert-deftest hel-collection-test-key-denylist ()
   "Denied keys, and the keys under a denied prefix, are left alone."

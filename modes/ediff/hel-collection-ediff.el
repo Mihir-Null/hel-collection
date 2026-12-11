@@ -91,10 +91,9 @@ its keymap anew each time."
                     (eq ediff-split-window-function 'split-window-vertically))
           (hel-collection--keymap-set 'ediff-mode-map :state 'emacs
             "l"  'ediff-copy-A-to-B
-            "h"  'ediff-copy-B-to-A))
-        (run-hook-with-args 'hel-collection-setup-hook
-                            'ediff '(ediff-mode-map)))
+            "h"  'ediff-copy-B-to-A)))
     (error (hel-collection--warn 'ediff 'ediff err)))
+  (hel-collection--run-setup-hook 'ediff '(ediff-mode-map))
   (hel-emacs-state))
 
 ;;; Help message

@@ -118,6 +118,8 @@ finished with it.
 
 Each function is called with ~(FEATURE KEYMAPS &rest _)~: the feature the form
 waited on, and the keymap symbols it touched. The ~&rest _~ is required.
+An error in one of the functions becomes a warning that names the function;
+the mode's own bindings and the other hook functions are not affected.
 An error in a hook function is reported as a warning.
 
 Ediff builds its keymap anew for every session, so for ~ediff~ the hook

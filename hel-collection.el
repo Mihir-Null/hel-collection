@@ -38,8 +38,10 @@ Each function is called with (FEATURE KEYMAPS &rest _).
 KEYMAPS is the list of keymap symbols the form touched.
 The `&rest _' is required for forward compatibility.
 
-An error in one of the functions is reported as a warning and does not
-stop the feature from loading.  Set `debug-on-error' to get a backtrace."
+An error in one of the functions is reported as a warning that names
+the function.  It does not stop the feature from loading, nor the
+functions after it from running.  Set `debug-on-error' to get
+a backtrace."
   :type 'hook)
 
 (defcustom hel-collection-disabled-modes nil
@@ -285,6 +287,30 @@ configuration."
           (funcall function)
         (error (hel-collection--warn mode feature err))))))
 
+(defun hel-collection--run-setup-hook (feature maps)
+  "Run `hel-collection-setup-hook' with the arguments FEATURE and MAPS.
+An error in one of its functions is shown as a warning that names the
+function; the functions after it still run.  It is not reported as a
+failure of the mode file, whose bindings are in place by now."
+  (run-hook-wrapped
+   'hel-collection-setup-hook
+   (lambda (function)
+     (condition-case-unless-debug err
+         (funcall function feature maps)
+       (error
+        (display-warning
+         'hel-collection
+         (format "Error in %s on `hel-collection-setup-hook', called for `%s': %s
+The key bindings of `%s' itself are in place.  Set `debug-on-error' for
+a backtrace."
+                 (if (symbolp function)
+                     (format "`%s'" function)
+                   "an anonymous function")
+                 feature (error-message-string err) feature)
+         :error)))
+     ;; nil, so that `run-hook-wrapped' goes on to the next function.
+     nil)))
+
 ;;; The expander
 
 (defvar hel-collection--feature nil
@@ -412,9 +438,7 @@ The keywords:
        ,@(macroexp-unprogn expansion)
        (hel-collection--eval-after-load
         ',feature
-        (lambda ()
-          (run-hook-with-args 'hel-collection-setup-hook
-                              ',feature ',maps))))))
+        (lambda () (hel-collection--run-setup-hook ',feature ',maps))))))
 
 (put :after-load    'lisp-indent-function 0)
 (put :keymap        'lisp-indent-function 1)
