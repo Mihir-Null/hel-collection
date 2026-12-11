@@ -17,9 +17,13 @@
         "m o"     'hel-collection-outline-mark-subtree ; "o" is for outline
         "m i o"   'hel-collection-outline-mark-subtree)
       (:bind :state (normal emacs)
+        ;; Both spellings: the function keys of a graphical frame, and
+        ;; the control characters a terminal sends.
         "z <tab>"     'outline-cycle
+        "z TAB"       'outline-cycle
         "z <backtab>" 'outline-cycle-buffer
         "z <return>"  'outline-insert-heading
+        "z RET"       'outline-insert-heading
         "z j"     'outline-next-visible-heading
         "z k"     'outline-previous-visible-heading
         "z C-j"   'outline-forward-same-level
@@ -90,11 +94,15 @@
 (put 'hel-collection-outline-up-heading 'repeat-map 'outline-navigation-repeat-map)
 
 (defun hel-collection-outline-open ()
+  "Show the body and the direct subheadings of the current heading."
   (interactive)
   (outline-show-entry)
   (outline-show-children))
 
 (defun hel-collection-outline-hide-other ()
+  "Hide everything except the current entry and the path to it.
+The headings on the way up to the top level, and their siblings, stay
+visible."
   (interactive)
   (outline-hide-other)
   (outline-show-branches))
@@ -105,7 +113,7 @@
   (outline-hide-sublevels 2))
 
 (defun hel-collection-outline-show-3-sublevels ()
-  "Remain 2 top levels of headings visible."
+  "Remain 3 top levels of headings visible."
   (interactive)
   (outline-hide-sublevels 3))
 
