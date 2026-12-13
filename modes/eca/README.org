@@ -1,0 +1,53 @@
+* eca
+
+[[https://github.com/helheim-emacs/hel][Hel]] bindings for [[https://github.com/editor-code-assistant/eca-emacs][ECA]] (Editor Code Assistant), an AI pair-programming
+client that talks to the =eca= server.
+
+Chat and compose buffers start in Insert state, with point in the prompt.
+
+** Chat buffer
+
+*** Normal state
+
+| Key             | Action                                       |
+|-----------------+----------------------------------------------|
+| =] ]= / =[ [=     | next / previous user message                 |
+| =C-j= / =C-k=     | next / previous tool, diff or reasoning block |
+| =z j= / =z k=     | same as =C-j= / =C-k=                          |
+| =z a=             | expand or collapse the block at point        |
+| =] !=             | next chat waiting for you, across sessions   |
+| =D=               | delete, never past the start of the prompt   |
+
+*** Local leader (=,=)
+
+| Key             | Action                   |
+|-----------------+--------------------------|
+| =, ,=             | send prompt              |
+| =, ?=             | ECA menu                 |
+| =, a= / =, TAB=   | select / cycle agent     |
+| =, m= / =, v=     | select model / variant   |
+| =, n= / =, f=     | new chat / select chat   |
+| =, r=             | rename chat              |
+| =, l=             | clear chat               |
+| =, s=             | stop prompt              |
+| =, p=             | repeat last prompt       |
+| =, t=             | timeline                 |
+| =, y= / =, Y=     | accept next / all tool calls |
+| =, x=             | reject next tool call    |
+| =, S=             | settings                 |
+
+*** Insert state
+
+| Key   | Action                                            |
+|-------+---------------------------------------------------|
+| =C-w= | delete word backward, never past the prompt start |
+
+ECA guards its prompt against the Emacs and Evil deletion commands.  Hel's
+=D= and =C-w= delete with ~delete-region~, which ECA does not guard, so here
+they run narrowed to the prompt field, as ECA does for ~kill-region~.
+
+** Workspaces dashboard
+
+The dashboard starts in Emacs state and keeps ECA's own keys (=?= lists
+them).  Added: =j= / =k= next / previous entry, =J= / =K= next / previous
+workspace.
