@@ -1,0 +1,29 @@
+* diff-review
+
+[[https://github.com/helheim-emacs/hel][Hel]] bindings for [[https://github.com/xiaoxinghu/diff-review][diff-review]], which reviews a git diff the way a pull
+request page does: an overview of the changed files, then each file as
+the real file with the diff drawn over it.
+
+** Overview and sidebar
+
+They start in Emacs state, as Magit's buffers do, and keep the package's
+own keys (=RET=, =n= / =p= files, =u= next unviewed, =v= viewed, =t= sidebar,
+=A= approve, =C= request changes, =q= quit).  The =z= fold keys come from the
+magit-section mode file.  Added:
+
+| Key         | Action                                    |
+|-------------+-------------------------------------------|
+| =j= / =k=       | next / previous line                      |
+| =g g= / =G=     | first / last line                         |
+| =g r=         | rescan the diff (the package's plain =g=) |
+
+** A file under review
+
+The file keeps its own major mode and starts in Normal state.  The review
+commands stay under =diff-review-command-prefix= (=C-c _=).  Normal state adds:
+
+| Key         | Action                                  |
+|-------------+-----------------------------------------|
+| =] h= / =[ h=   | next / previous hunk, across files      |
+| =] t= / =[ t=   | next / previous comment thread          |
+| =] e= / =[ e=   | next / previous hunk (=next-error=, Hel's) |
