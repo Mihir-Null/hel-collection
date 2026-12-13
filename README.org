@@ -245,6 +245,8 @@ yourself: see ~hel-collection-ediff-defaults~.
 
 - Mode files for [[https://github.com/emacs-jupyter/jupyter][jupyter]] (REPL and kernel list), [[https://savannah.nongnu.org/projects/org-edna-el/][org-edna]], [[https://github.com/org-noter/org-noter][org-noter]],
   [[https://github.com/nobiot/org-transclusion][org-transclusion]], [[https://github.com/vedang/pdf-tools][pdf-tools]] ([[file:modes/pdf-tools/README.org][README]]) and typst-ts-mode.
+- [[https://github.com/polymode/polymode][Polymode]] buffers keep the Hel state when point moves into another
+  chunk (Quarto, R Markdown), as polymode already does for Evil.
 - ~hel-collection-disabled-modes~ — modes ~hel-collection-init~ must skip. Set
   it before the call (under Helheim: before its core module is loaded).
 - Bindings for [[https://github.com/d12frosted/vui.el][vui.el]] buffers: Emacs state with =j= / =k=, =TAB= / =S-TAB= or
